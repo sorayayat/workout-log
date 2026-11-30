@@ -6,7 +6,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const context = vm.createContext({ structuredClone, uid: randomUUID });
-for (const filename of ["performance.js", "routines.js"]) {
+for (const filename of ["exercise-catalog-data.js","exercise-library.js","exercise-activity.js","performance.js","routines.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", filename), "utf8"), context);
 }
 const { saveRoutine, findRoutine, deleteRoutine, copyExercises } = context;

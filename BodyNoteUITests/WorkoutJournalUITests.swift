@@ -95,6 +95,8 @@ final class WorkoutJournalUITests: XCTestCase {
         let app = launchSession()
         let goal = app.descendants(matching: .any)["journal.goalCelebration"].firstMatch
         let record = app.buttons["workout.record"]
+        let activity = "Field hockey"
+        let goalNote = "I scored a goal"
         selectLockerAnimal("토끼", in: app)
         XCTAssertTrue(record.waitForExistence(timeout: 5))
         record.tap()
@@ -110,12 +112,25 @@ final class WorkoutJournalUITests: XCTestCase {
         let name = app.textFields["exercise.name"]
         reveal(name, in: app, swipingUp: true)
         name.tap()
-        name.typeText("Match Practice")
+        let squat = "Squat"
+        name.typeText(squat)
+        assertValue(squat, in: name)
+        let weight = app.textFields["1세트 무게 (kg)"]
+        reveal(weight, in: app, swipingUp: true)
+        reveal(name, in: app, swipingUp: false)
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: squat.count))
+        name.typeText(activity)
+        assertValue(activity, in: name)
+        let reps = app.textFields["1세트 횟수 (회)"]
+        reveal(reps, in: app, swipingUp: true)
+        XCTAssertFalse(weight.exists, "필드하키 동작에는 세트 무게 입력란이 나타났습니다.")
+
         let note = app.descendants(matching: .any)["journal.entry.note"].firstMatch
         reveal(note, in: app, swipingUp: true)
         note.tap()
-        note.typeText("I scored a goal")
-        assertValue("I scored a goal", in: note)
+        note.typeText(goalNote)
+        assertValue(goalNote, in: note)
         XCTAssertFalse(goal.exists)
         editor.buttons["닫기"].tap()
         XCTAssertTrue(record.waitForExistence(timeout: 5))
@@ -139,20 +154,20 @@ final class WorkoutJournalUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(record.waitForExistence(timeout: 10))
         XCTAssertFalse(goal.waitForExistence(timeout: 2), "지난 득점은 앱을 다시 열 때 재생되면 안 됩니다.")
-        openJournalEntry("Match Practice", in: app)
-        app.navigationBars["Match Practice"].buttons["수정"].tap()
+        openJournalEntry(activity, in: app)
+        app.navigationBars[activity].buttons["수정"].tap()
         XCTAssertTrue(app.navigationBars["기록 수정"].waitForExistence(timeout: 5))
-        let weight = app.textFields["1세트 무게 (kg)"]
-        reveal(weight, in: app, swipingUp: true)
-        weight.tap()
-        weight.typeText("8")
-        assertValue("8", in: weight)
+        reveal(note, in: app, swipingUp: true)
+        assertValue(goalNote, in: note)
+        let location = " from the circle"
+        let editedNote = goalNote + location
+        note.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        note.typeText(location)
+        assertValue(editedNote, in: note)
         reveal(confirm, in: app, swipingUp: true)
         confirm.tap()
-        XCTAssertFalse(goal.waitForExistence(timeout: 2), "무게만 수정하면 이전 득점이 다시 재생되면 안 됩니다.")
-        let updatedSet = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "8 kg")).firstMatch
-        XCTAssertTrue(updatedSet.waitForExistence(timeout: 5), "상세 화면에 수정한 세트 무게가 표시되어야 합니다.")
+        XCTAssertFalse(goal.waitForExistence(timeout: 2), "기존 득점에 위치를 덧붙였을 때 세리머니가 반복됐습니다.")
+        reveal(app.staticTexts[editedNote], in: app, swipingUp: true)
     }
 
     @MainActor

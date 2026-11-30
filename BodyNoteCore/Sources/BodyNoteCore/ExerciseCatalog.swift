@@ -25,18 +25,19 @@ public struct CatalogExercise: Decodable, Identifiable, Equatable {
 public struct ExerciseCatalog: Decodable {
     public let regions: [String]
     public let items: [CatalogExercise]
+    let fieldHockeyActivityNames: [String]
     public static let resources = Bundle.module
     public static let bundled: Self = {
         guard let url = resources.url(forResource: "exercise-catalog", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let catalog = try? JSONDecoder().decode(Self.self, from: data) else {
             assertionFailure("Missing or invalid bundled exercise catalog")
-            return Self(regions: [], items: [])
+            return Self(regions: [], items: [], fieldHockeyActivityNames: [])
         }
         return catalog
     }()
 
-    fileprivate static func searchKey(_ text: String) -> String {
+    static func searchKey(_ text: String) -> String {
         text.precomposedStringWithCompatibilityMapping.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 

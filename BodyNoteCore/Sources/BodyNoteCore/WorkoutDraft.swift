@@ -48,7 +48,7 @@ public struct WorkoutDraft: Codable, Identifiable, Equatable {
         if entry.kind != .rest, let exercise, let set = exercise.sets.first {
             let weight = numbers["weight-\(set.id)"] ?? set.weightKg?.formatted() ?? ""
             let amount = numbers["amount-\(set.id)"] ?? String(set.amount)
-            if !weight.isEmpty { parts.append(weight + " kg") }
+            if !exercise.isFieldHockeyActivity, !weight.isEmpty { parts.append(weight + " kg") }
             if !amount.isEmpty { parts.append(amount + exercise.unit.title) }
             if !parts.isEmpty { parts[0] = "1세트 " + parts[0] }
         }
@@ -63,6 +63,7 @@ public struct WorkoutDraft: Codable, Identifiable, Equatable {
         guard result.kind != .rest else { return result }
         for e in result.exercises.indices where result.exercises[e].drill == nil {
             var exercise = result.exercises[e]
+            let hockey = exercise.isFieldHockeyActivity
             if exercise.unit != .reps || exercise.sets.count < 2 {
                 exercise.restSeconds = nil
             } else if let text = numbers["rest-\(exercise.id)"] {
@@ -73,10 +74,12 @@ public struct WorkoutDraft: Codable, Identifiable, Equatable {
             for s in exercise.sets.indices {
                 let id = exercise.sets[s].id
                 if let text = numbers["amount-\(id)"] {
-                    guard let value = Int(text), value > 0 else { throw NotebookError.invalidSet }
+                    guard let value = Int(text), value > 0 else { throw NotebookError.invalidAmount }
                     exercise.sets[s].amount = value
                 }
-                if let text = numbers["weight-\(id)"] {
+                if hockey {
+                    exercise.sets[s].weightKg = nil
+                } else if let text = numbers["weight-\(id)"] {
                     let value = Double(text.replacingOccurrences(of: ",", with: "."))
                     guard text.isEmpty || (value.map { $0.isFinite && $0 >= 0 } == true) else {
                         throw NotebookError.invalidSet

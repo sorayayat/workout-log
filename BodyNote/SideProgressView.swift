@@ -23,8 +23,10 @@ struct SideProgressSection: View {
             ForEach(cards) { card in
                 VStack(alignment: .leading, spacing: 8) {
                     if showsExerciseName { Text(card.name).font(.headline) }
-                    let load = card.id.weightKg.map { "\($0.formatted()) kg" } ?? "중량 미입력"
-                    Text([card.equipment, load].filter { !$0.isEmpty }.joined(separator: " · "))
+                    let condition = card.id.activity == .fieldHockey
+                        ? card.id.activity.title
+                        : (card.id.weightKg.map { "\($0.formatted()) kg" } ?? "중량 미입력")
+                    Text([card.equipment, condition].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(showsExerciseName ? .caption : .subheadline.weight(.semibold))
                     LazyVGrid(columns: columns, alignment: .leading) {
                         SideHistoryTile(side: .left, history: card.left, unit: card.id.unit) { selected = $0 }
@@ -37,7 +39,8 @@ struct SideProgressSection: View {
             Text("좌우 변화")
         } footer: {
             if !cards.isEmpty {
-                Text("같은 도구·중량·단위에서 방향별 마지막 세트를 비교해요. 수치를 누르면 그날의 일지가 열려요.")
+                let weightRule = cards.contains { $0.id.activity == .general } ? " 일반 운동은 중량도 같아야 해요." : ""
+                Text("같은 도구와 단위에서 방향별 마지막 세트를 비교해요.\(weightRule) 수치를 누르면 그날의 일지가 열려요.")
             }
         }
         .sheet(item: $selected) { reading in

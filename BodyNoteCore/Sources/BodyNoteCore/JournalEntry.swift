@@ -86,6 +86,7 @@ public struct Exercise: Identifiable, Codable, Equatable {
     public var note = ""
     public var restSeconds: Int?
     public var drill: SportDrill?
+    public var activityOverride: ExerciseActivity?
 
     public init(name: String = "", sets: [TrainingSet] = [TrainingSet()]) {
         self.name = name
@@ -102,12 +103,16 @@ public struct Exercise: Identifiable, Codable, Equatable {
         var copy = self
         copy.id = UUID()
         if let drill {
+            if drill.sport == .fieldHockey { copy.activityOverride = .fieldHockey }
             copy.unit = drill.sport == .running ? .meters : .reps
             let amount = drill.sport == .running ? drill.meters : drill.attempts
             copy.sets = [TrainingSet(amount: amount ?? 1)]
             copy.drill = nil
         } else {
             copy.sets = sets.map { $0.copied() }
+            if isFieldHockeyActivity {
+                for index in copy.sets.indices { copy.sets[index].weightKg = nil }
+            }
         }
         copy.note = ""
         return copy

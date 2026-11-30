@@ -316,13 +316,14 @@ async function pressVisibleButton(app, selector, label) {
 
 test("골을 적은 운동은 확정에 성공하면 기록의 선수로 한 번만 축하한다",()=>withPreview(async ({app})=>{
   const amount='[data-field="amount"][data-ex="0"][data-set="0"]';
+  const exerciseNote='[data-field="note"][data-ex="0"]', goalNote="오늘 내가 한 골을 넣었다.";
   const celebration="#notice .goal-celebration", pose=celebration+" .pose-sprite";
   await preparePreviewScreenshots(app);
   await app.send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
   await app.click('#kit-matrix [data-animal="rabbit"][data-value="fieldHockey"]'); await afterWrites(app);
   await app.action("new"); await waitForHeading(app,"오늘의 기록");
   await app.input(exerciseName,"슈팅");
-  await app.input('[data-field="note"][data-ex="0"]',"오늘 내가 한 골을 넣었다.");
+  await app.input(exerciseNote,goalNote);
   await app.input(amount,"-1"); await afterWrites(app);
   await app.click('#kit-matrix [data-animal="cat"][data-value="running"]'); await afterWrites(app);
   assert.equal(await app.visible(celebration),false);
@@ -332,7 +333,8 @@ test("골을 적은 운동은 확정에 성공하면 기록의 선수로 한 번
   assert.equal((await app.stored()).entries.length,0);
   assert.equal(await app.visible(celebration),false);
 
-  await app.input(amount,"5"); await afterWrites(app);
+  await app.input(amount,"5"); await app.action("set-add");
+  await app.input('[data-field="amount"][data-ex="0"][data-set="1"]',"8"); await afterWrites(app);
   await app.evaluate(`{
     const write=Storage.prototype.setItem;
     window.restoreGoalSave=()=>{ Storage.prototype.setItem=write; };
@@ -356,6 +358,10 @@ test("골을 적은 운동은 확정에 성공하면 기록의 선수로 한 번
   const notebook=await app.stored();
   assert.deepEqual(notebook.athlete,{animal:"cat",sport:"running"});
   assert.deepEqual(notebook.entries.map(e=>e.recordedAthlete),[{animal:"rabbit",sport:"fieldHockey"}]);
+  const [recorded]=notebook.entries;
+  const sets=recorded.exercises.flatMap(ex=>ex.sets);
+  assert.deepEqual(sets.map(set=>[set.amount,set.kg ?? ""]),[[5,""],[8,""]]);
+  assert.equal(recorded.exercises[0].note,goalNote);
   assert.match(await app.evaluate('document.querySelector("#notice").textContent'),/골![\s\S]*일지를 저장했어요 · \+10 XP/);
   const frames=await app.evaluate(`(async()=>{
     const sprite=document.querySelector(${JSON.stringify(pose)}), dance=sprite.getAnimations()[0];
@@ -378,13 +384,121 @@ test("골을 적은 운동은 확정에 성공하면 기록의 선수로 한 번
 
   await app.reload(); await waitForHeading(app,"오늘");
   assert.equal(await app.visible(celebration),false);
-  await app.click(action("detail","id",notebook.entries[0].id)); await app.action("edit");
-  await waitForHeading(app,"기록 수정"); await app.action("confirm"); await waitForHeading(app,"오늘");
+  await app.click(action("detail","id",recorded.id)); await app.action("edit");
+  await waitForHeading(app,"기록 수정");
+  const matchNote=goalNote+" 후반전에 오른쪽에서 받은 패스를 슈팅으로 연결했다.";
+  await app.input(exerciseNote,matchNote);
+  await app.action("confirm"); await waitForHeading(app,"오늘");
   assert.equal(await app.visible(celebration),false);
   assert.equal(await app.evaluate('document.querySelector("#notice").textContent'),"일지를 저장했어요");
+  const updated=(await app.stored()).entries;
+  assert.deepEqual(updated.map(entry=>entry.id),[recorded.id]);
+  assert.equal(updated[0].exercises[0].note,matchNote);
+  assert.deepEqual(updated[0].exercises.flatMap(ex=>ex.sets),sets);
   await app.action("profile"); await waitForHeading(app,"선수 라커룸");
   assert.deepEqual(await app.evaluate('Array.from(document.querySelectorAll("#screen .motion-list button"),b=>b.dataset.value)'),
     ["idle","stretch","ready","run","levelUp"]);
+}));
+
+const movementField=(name,exercise,set)=>`[data-field="${name}"][data-ex="${exercise}"]`+
+  (set==null ? "" : `[data-set="${set}"]`);
+
+test("러닝과 하키 스킨에서 슈팅·스쿼트가 각자의 입력란을 유지하고 루틴으로 이어진다",()=>withPreview(async({app})=>{
+  const type=movementField("activityOverride",0), weight=movementField("kg",0,0);
+  await preparePreviewScreenshots(app);
+  await app.action("new"); await waitForHeading(app,"오늘의 기록");
+  assert.equal(await app.value('[data-field="skin"]'),"running");
+  await app.input(weight,"12.");
+  await app.evaluate(`{window.imeName=document.querySelector(${JSON.stringify(exerciseName)}); window.imeName.focus();}`);
+  await app.send("Input.imeSetComposition",{text:"슈팅",selectionStart:2,selectionEnd:2});
+  await app.send("Input.insertText",{text:"슈팅"}); await afterWrites(app);
+  assert.equal(await app.value(exerciseName),"슈팅");
+  assert.equal(await app.evaluate("document.activeElement===window.imeName && imeName.selectionStart===2"),true);
+  assert.equal(await app.visible(weight),false);
+  await app.input(type,"general"); await afterWrites(app);
+  assert.equal(await app.visible(weight),true);
+  assert.equal(await app.value(weight),"12.");
+  await app.input(type,""); await app.input(movementField("amount",0,0),"5");
+  await app.action("set-add"); await app.input(movementField("amount",0,1),"8"); await afterWrites(app);
+  await app.reload(); await waitForHeading(app,"오늘의 기록");
+  assert.equal(await app.visible(weight),false);
+  await app.input(exerciseName,"우리 팀 약속 동작"); await afterWrites(app);
+  assert.equal(await app.value(weight),"12.");
+  assert.equal(await app.value(movementField("kg",0,1)),"");
+  await app.input(type,"fieldHockey"); await afterWrites(app);
+  assert.equal(await app.visible(weight),false);
+  await app.input(exerciseName,"슈팅");
+  await app.action("ex-add");
+  const secondName=movementField("name",1), secondWeight=movementField("kg",1,0);
+  await until("second movement ready",()=>app.visible(secondName));
+  await app.evaluate(`document.querySelector(${JSON.stringify(secondName)}).focus()`);
+  await app.input(secondName,"스퀏");
+  await app.click('#suggest-1 [data-id="bodyweight-squat"]'); await afterWrites(app);
+  assert.equal(await app.value(secondName),"스쿼트");
+  await app.input('[data-field="skin"]',"fieldHockey"); await afterWrites(app);
+  assert.equal(await app.visible(weight),false);
+  assert.equal(await app.visible(secondWeight),true);
+  await app.input(secondWeight,"25.5"); await afterWrites(app);
+  await app.tab("today");
+  assert.doesNotMatch(await app.evaluate('document.querySelector(".draft-row").innerText'),/12\.|kg/);
+  await app.action("resume-draft"); await waitForHeading(app,"오늘의 기록");
+  assert.equal(await app.value(type),"fieldHockey");
+  assert.equal(await app.value(secondWeight),"25.5");
+  if (process.env.WORKOUT_PREVIEW_SCREENSHOTS) {
+    await app.send("Emulation.setDeviceMetricsOverride",{width:1450,height:1100,deviceScaleFactor:1,mobile:false});
+    await app.click('[data-device="ipad"]'); await afterWrites(app);
+    await app.evaluate(`{
+      const screen=document.querySelector("#screen"), weight=document.querySelector(${JSON.stringify(secondWeight)});
+      document.querySelector("[data-exercise-activity]").scrollIntoView({block:"start",behavior:"instant"});
+      screen.scrollBy({top:Math.max(0,weight.getBoundingClientRect().bottom-screen.getBoundingClientRect().bottom+8),behavior:"instant"});
+    }`);
+    await savePreviewScreenshot(app,"hockey-mixed-activities");
+  }
+  await app.action("routine-from-draft"); await waitForHeading(app,"루틴 만들기");
+  await app.input("#routine-name","슈팅과 스쿼트"); await app.action("routine-save"); await waitForHeading(app,"오늘의 기록");
+  await app.action("confirm"); await waitForHeading(app,"오늘");
+  const book=await app.stored();
+  for (const item of [book.entries[0],book.routines[0]]) {
+    const [shoot,squat]=item.exercises;
+    assert.equal(shoot.activityOverride,"fieldHockey");
+    assert.deepEqual(shoot.sets.map(set=>[set.amount,set.kg]),[[5,undefined],[8,undefined]]);
+    assert.equal(squat.sets[0].kg,25.5);
+  }
+  await app.action("new"); await waitForHeading(app,"오늘의 기록");
+  assert.equal(await app.value(type),"fieldHockey");
+  assert.equal(await app.visible(weight),false);
+  assert.equal(await app.value(secondWeight),"25.5");
+}));
+
+test("예전 하키 중량은 메모 수정에 보존되고 보기·비교·복사와 새 세트에는 나타나지 않는다",()=>withPreview(async({app})=>{
+  await app.evaluate(`writeWithPreviewLock(()=>{
+    const next=emptyBook(), legacy=newEntry(), shooting=movement("슈팅");
+    shooting.sets=[{amount:6,kg:31.5,side:"왼쪽"},{amount:8,kg:42,side:"오른쪽"}];
+    shooting.restSeconds=30; legacy.exercises=[shooting]; next.entries=[legacy];
+    next.skillGoals=[{id:uid(),name:"슈팅",target:6,start:legacy.day,condition:{
+      sport:"weightTraining",name:"슈팅",equipment:"",rest:30,sets:[[31.5,"왼쪽",6],[42,"오른쪽",null]]}}];
+    save(next,true); render(true);
+  })`);
+  await app.reload(); const [original]=(await app.stored()).entries;
+  await app.action("growth"); await waitForHeading(app,"훈련 기록판");
+  assert.doesNotMatch(await screenText(app),/kg|중량|맨몸/);
+  assert.match(await screenText(app),/1\/3회/);
+  await app.tab("today");
+  await app.click(action("detail","id",original.id)); await waitForHeading(app,"슈팅");
+  assert.doesNotMatch(await screenText(app),/kg|중량/);
+  await app.action("edit"); await waitForHeading(app,"기록 수정");
+  await app.input(movementField("note",0),"패스 방향을 확인했다.");
+  await app.action("confirm"); await waitForHeading(app,"오늘");
+  assert.deepEqual((await app.stored()).entries[0].exercises[0].sets.map(set=>set.kg),[31.5,42]);
+  await app.click(action("detail","id",original.id)); await app.action("copy"); await waitForHeading(app,"오늘의 기록");
+  assert.equal(await app.value(movementField("kg",0,0)),"");
+  await app.action("back"); await waitForHeading(app,"슈팅");
+  await app.action("edit"); await waitForHeading(app,"기록 수정");
+  await app.click('[data-action="set-drop"][data-ex="0"][data-set="0"]');
+  await app.action("set-add"); await afterWrites(app);
+  await app.reload(); await waitForHeading(app,"기록 수정");
+  await app.action("confirm"); await waitForHeading(app,"오늘");
+  assert.deepEqual((await app.stored()).entries[0].exercises[0].sets.map(set=>set.kg),[42,undefined]);
 }));
 
 test("휴식 일지를 골로 수정하면 동작 줄이기에서 만세 자세와 저장 안내를 보여준다",()=>withPreview(async ({app})=>{

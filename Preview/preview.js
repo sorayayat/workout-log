@@ -374,6 +374,18 @@ function movementPin(name) {
   const key = clean(name);
   return Object.hasOwn(book.pins,key) && book.pins[key] ? "고정 메모 · "+book.pins[key] : "";
 }
+function autoActivityLabel(exercise) {
+  return "자동 · "+(inferredExerciseActivity(exercise)==="fieldHockey" ? "필드하키 경기·동작" : "일반 운동");
+}
+function updateExerciseActivity(card, exercise) {
+  const selector = card?.querySelector('[data-field="activityOverride"]');
+  if (!selector) return;
+  const hockey = isFieldHockeyActivity(exercise);
+  card.dataset.exerciseActivity = hockey ? "fieldHockey" : "general";
+  selector.options[0].textContent = autoActivityLabel(exercise);
+  for (const input of card.querySelectorAll('[data-field="kg"]')) input.disabled = hockey;
+  for (const cell of card.querySelectorAll("[data-side-cell]")) cell.colSpan = hockey ? 3 : 4;
+}
 function editMovement(ex, index) {
   const ref = `data-ex="${index}"`;
   const pin = movementPin(ex.name);
@@ -383,25 +395,31 @@ function editMovement(ex, index) {
     ${pinElement}${muted("이전 종목 기록 · " + drillSummary(ex.drill))}
     ${field("이번 운동 메모 (선택)", "note", ex.note, ref)}
     ${button("운동 빼기", "ex-drop", "quiet negative", ref)}</div>`;
+  const hockey = isFieldHockeyActivity(ex);
   const showSides = draft.kind === "rehab" || rowsWithSideInput.has(ex) || ex.sets.some(set => set.side && set.side !== "구분 없음");
   const sets = ex.sets.map((set, n) => {
     const pos = `${ref} data-set="${n}"`;
     const row = `${n+1}세트`;
     const remove = ex.sets.length > 1 ? button("−", "set-drop", "quiet negative", `${pos} aria-label="${row} 빼기"`) : "";
     return `<tr><th scope="row">${row}</th>
-      <td><input type="text" inputmode="decimal" placeholder="선택" aria-label="${row} 무게 (kg)" data-field="kg" ${pos} value="${esc(set.kg)}"></td>
+      <td class="set-weight"><input type="text" inputmode="decimal" placeholder="선택" aria-label="${row} 무게 (kg)" data-field="kg" ${pos} value="${esc(set.kg)}"${hockey ? " disabled" : ""}></td>
       <td><input type="text" inputmode="numeric" aria-label="${row} ${amountLabel}" data-field="amount" ${pos} value="${esc(set.amount)}"></td>
       <td class="set-action">${remove}</td></tr>`
       + (showSides
-        ? `<tr><td colspan="4">${choice(row+" 방향", "side", set.side, sides, pos)}</td></tr>` : "");
+        ? `<tr><td data-side-cell colspan="${hockey ? 3 : 4}">${choice(row+" 방향", "side", set.side, sides, pos)}</td></tr>` : "");
   }).join("");
-  return `<div class="card">${catalogNameField(ex, index)}
+  return `<div class="card" data-exercise-activity="${hockey ? "fieldHockey" : "general"}">${catalogNameField(ex, index)}
     ${pinElement}
+    <div class="exercise-options"><label class="field">동작 유형<select data-field="activityOverride" ${ref}>
+      <option value="">${autoActivityLabel(ex)}</option>
+      <option value="general"${ex.activityOverride==="general" ? " selected" : ""}>일반 운동</option>
+      <option value="fieldHockey"${ex.activityOverride==="fieldHockey" ? " selected" : ""}>필드하키 경기·동작</option>
+    </select></label>
     ${field("도구 · 밴드 색 (선택)", "equipment", ex.equipment, ref)}
-    ${choice("단위", "unit", ex.unit, Object.keys(amountLabels), ref)}
+    ${choice("단위", "unit", ex.unit, Object.keys(amountLabels), ref)}</div>
     ${showSides ? "" : button("좌우 나눠 기록", "enable-sides", "quiet", ref)}
     <table class="set-table" aria-label="운동별 세트 입력"><thead><tr>
-      <th scope="col">세트</th><th scope="col">무게 (kg)</th><th scope="col">${amountLabel}</th>
+      <th scope="col">세트</th><th class="set-weight" scope="col">무게 (kg)</th><th scope="col">${amountLabel}</th>
       <th scope="col" class="set-action" aria-label="세트 빼기"></th></tr></thead><tbody>${sets}</tbody></table>
     ${button("＋ 세트 추가", "set-add", "quiet", ref)}
     ${ex.unit === "회" && ex.sets.length > 1 ?
@@ -437,8 +455,9 @@ function editorView() {
 }
 function summaries(ex) {
   if (ex.drill) return muted(drillSummary(ex.drill)) + (ex.note ? muted(ex.note) : "");
+  const hockey = isFieldHockeyActivity(ex);
   return ex.sets.map((s, i) => `<p class="summary">${i+1}세트　${s.side==="구분 없음" ? "" : esc(s.side)+" "}
-    ${s.kg != null && s.kg !== "" ? esc(s.kg) + " kg · " : ""}${esc(s.amount)}${esc(ex.unit)}</p>`).join("")
+    ${!hockey && s.kg != null && s.kg !== "" ? esc(s.kg) + " kg · " : ""}${esc(s.amount)}${esc(ex.unit)}</p>`).join("")
     + (ex.restSeconds != null && ex.restSeconds !== "" ? muted("세트 간 휴식 · " + ex.restSeconds + "초") : "")
     + (ex.equipment ? muted(ex.equipment) : "") + (ex.note ? muted(ex.note) : "");
 }
@@ -596,9 +615,12 @@ listenToWrites(document,"input", ({target: t}, value) => {
   if (!draft || !page().draftID || !t.dataset.field) return;
   const ex = draft.exercises[t.dataset.ex];
   if (t.dataset.field === "skin") return;
+  if (t.dataset.field === "kg" && isFieldHockeyActivity(ex)) return;
   const obj = t.dataset.set !== undefined ? ex.sets[t.dataset.set] : ex || draft;
-  obj[t.dataset.field] = value;
+  if (t.dataset.field === "activityOverride" && !value) delete ex.activityOverride;
+  else obj[t.dataset.field] = value;
   if (t.dataset.set !== undefined || t.dataset.field === "unit") rowsWithDefaultUnit.delete(ex);
+  if (t.dataset.field === "activityOverride" || t.dataset.field === "name") updateExerciseActivity(t.closest(".card"),ex);
   if (t.dataset.field === "name") {
     updateNameSuggestions(t);
     const pin = t.closest(".card").querySelector("[data-movement-pin]");
@@ -765,7 +787,10 @@ listenToWrites(document,"click", (event, submission) => {
   case "set-add": {
     rowsWithDefaultUnit.delete(draft.exercises[ex]);
     const sets = draft.exercises[ex].sets;
-    sets.push(structuredClone(sets[sets.length-1])); render(); break;
+    const added = structuredClone(sets[sets.length-1]);
+    added.id = uid();
+    if (isFieldHockeyActivity(draft.exercises[ex])) delete added.kg;
+    sets.push(added); render(); break;
   }
   case "set-drop":
     rowsWithDefaultUnit.delete(draft.exercises[ex]);

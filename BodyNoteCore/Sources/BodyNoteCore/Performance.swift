@@ -35,7 +35,11 @@ private struct SetCondition: Codable, Hashable {
     let side: BodySide
     let earlierReps: Int?
 
-    var label: String {
+    func label(for activity: ExerciseActivity) -> String {
+        if activity == .fieldHockey {
+            let count = earlierReps.map { "\($0)회" } ?? "마지막 세트"
+            return side == .unspecified ? count : "\(side.title) \(count)"
+        }
         var text = weight.map { "\($0.formatted()) kg" } ?? "맨몸"
         if side != .unspecified { text += " \(side.title)" }
         if let earlierReps { text += " × \(earlierReps)" }
@@ -53,6 +57,10 @@ public struct PerformanceCondition: Codable, Hashable {
     private let attempts: Int?
     private let rest: Int?
     private let sets: [SetCondition]
+    // An absent override uses the activity inferred from the exercise, including saved v1–v5 goals.
+    private let activityOverride: ExerciseActivity?
+
+    private var activity: ExerciseActivity { activityOverride ?? ExerciseActivity.inferred(from: exerciseKey) }
 
     fileprivate init(exercise: Exercise) {
         sport = .weightTraining
@@ -62,15 +70,39 @@ public struct PerformanceCondition: Codable, Hashable {
         meters = nil
         attempts = nil
         rest = exercise.sets.count > 1 ? exercise.restSeconds : nil
+        activityOverride = exercise.activityOverride == exercise.inferredActivity ? nil : exercise.activityOverride
+        let hockey = exercise.isFieldHockeyActivity
         sets = exercise.sets.enumerated().map { index, set in
-            SetCondition(weight: set.weightKg, side: set.side, earlierReps: index < exercise.sets.count - 1 ? set.amount : nil)
+            SetCondition(weight: hockey ? nil : set.weightKg, side: set.side,
+                         earlierReps: index < exercise.sets.count - 1 ? set.amount : nil)
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        sport = try values.decode(TrainingSport.self, forKey: .sport)
+        exerciseKey = try values.decode(String.self, forKey: .exerciseKey)
+        equipment = try values.decode(String.self, forKey: .equipment)
+        reference = try values.decode(String.self, forKey: .reference)
+        meters = try values.decodeIfPresent(Int.self, forKey: .meters)
+        attempts = try values.decodeIfPresent(Int.self, forKey: .attempts)
+        rest = try values.decodeIfPresent(Int.self, forKey: .rest)
+        let inferred = ExerciseActivity.inferred(from: exerciseKey)
+        let override = try values.decodeIfPresent(ExerciseActivity.self, forKey: .activityOverride)
+        activityOverride = override == inferred ? nil : override
+        let saved = try values.decode([SetCondition].self, forKey: .sets)
+        if sport == .weightTraining, (override ?? inferred) == .fieldHockey {
+            sets = saved.map { SetCondition(weight: nil, side: $0.side, earlierReps: $0.earlierReps) }
+        } else {
+            sets = saved
         }
     }
 
     var isSetGoal: Bool { sport == .weightTraining && !sets.isEmpty }
 
     public var label: String {
-        var parts = [equipment, sets.map(\.label).joined(separator: " / ")].filter { !$0.isEmpty }
+        let kind = activity
+        var parts = [equipment, sets.map { $0.label(for: kind) }.joined(separator: " / ")].filter { !$0.isEmpty }
         if let rest { parts.append("휴식 \(rest)초") }
         return parts.joined(separator: " · ")
     }

@@ -263,6 +263,8 @@ label.field { display: grid; gap: 4px; margin: 8px 0; color: var(--muted); font-
 input,textarea,select { width: 100%; min-width: 0; padding: 7px 8px; color: var(--ink); background: white; border: 1px solid #cecbbc; border-radius: 7px; font-size: 14px; }
 textarea { min-height: 58px; resize: vertical; }
 .set-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.exercise-options { display: grid; column-gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); }
+[data-exercise-activity="fieldHockey"] .set-weight { display: none; }
 .set-table th, .set-table td { padding: 4px 3px; text-align: left; }
 .set-table thead th { border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 600; }
 .set-table th:first-child { width: 44px; }
