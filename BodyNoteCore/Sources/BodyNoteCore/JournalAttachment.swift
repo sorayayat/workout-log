@@ -1,5 +1,29 @@
 import Foundation
 
+public enum JournalDrawingTemplate: String, Codable, CaseIterable, Identifiable, Sendable {
+    case blank, hockeyFull, hockeyHalf, hockeyQuarter
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .blank: return "백지"
+        case .hockeyFull: return "전체 코트"
+        case .hockeyHalf: return "하프 코트"
+        case .hockeyQuarter: return "25yd 쿼터 코트"
+        }
+    }
+
+    public var artworkName: String? {
+        switch self {
+        case .blank: return nil
+        case .hockeyFull: return "HockeyFullBoard"
+        case .hockeyHalf: return "HockeyHalfBoard"
+        case .hockeyQuarter: return "HockeyQuarterBoard"
+        }
+    }
+}
+
 public struct JournalAttachment: Identifiable, Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable { case photo, drawing }
 

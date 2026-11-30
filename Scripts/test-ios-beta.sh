@@ -54,9 +54,11 @@ test_args=(-configuration Debug -destination "platform=iOS Simulator,id=$simulat
 ui_tests=BodyNoteUITests/WorkoutJournalUITests
 if [[ "$device_family" == iPad ]]; then
   test_args+=("-only-testing:$ui_tests/testPhotoPickerAttachesAnImageToJournal"
-              "-only-testing:$ui_tests/testIPadDrawingSurvivesRelaunchAndAttachesToJournal")
+              "-only-testing:$ui_tests/testIPadDrawingSurvivesRelaunchAndAttachesToJournal"
+              "-only-testing:$ui_tests/testIPadHockeyBoardsKeepInkInTheExportedQuarterCourt")
 else
-  test_args+=("-skip-testing:$ui_tests/testIPadDrawingSurvivesRelaunchAndAttachesToJournal")
+  test_args+=("-skip-testing:$ui_tests/testIPadDrawingSurvivesRelaunchAndAttachesToJournal"
+              "-skip-testing:$ui_tests/testIPadHockeyBoardsKeepInkInTheExportedQuarterCourt")
 fi
 archive_path=${WORKOUT_SIMULATOR_ZIP_PATH:-}
 if [[ -n "$archive_path" ]]; then

@@ -554,6 +554,179 @@ test("사진과 펜·손가락 그림은 Edge를 종료한 뒤에도 같은 일�
   }});
 });
 
+async function drawingHash(app, selector = "#journal-ink") {
+  return app.evaluate(`(async()=>{
+    const source=document.querySelector(${JSON.stringify(selector)});
+    let canvas=source;
+    if (source instanceof HTMLImageElement) {
+      await source.decode();
+      canvas=document.createElement("canvas");
+      canvas.width=source.naturalWidth; canvas.height=source.naturalHeight;
+      canvas.getContext("2d").drawImage(source,0,0);
+    }
+    const rgba=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
+    const hash=await crypto.subtle.digest("SHA-256",rgba);
+    return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("");
+  })()`);
+}
+async function chooseBoard(app, template) {
+  await app.input("#drawing-template",template);
+  await afterWrites(app);
+  if (template!=="blank") await until("board ready: "+template,()=>app.evaluate(
+    '!document.querySelector("[data-action=drawing-attach]").disabled'));
+}
+async function openDrawingPage(app) {
+  await app.action("drawing-open");
+  await waitForHeading(app,"그림 그리기");
+}
+
+test("필드하키 코트와 필기는 재실행하고 PNG를 열어도 같은 위치에 남는다",async()=>{
+  let journalID,full,quarter,withInk;
+  await withPreview(async ({app})=>{
+    await app.click('[data-device="ipad"]');
+    await app.action("new");
+    await app.input(exerciseName,"숏 코너");
+    await openDrawingPage(app);
+    const blank=await drawingHash(app);
+    assert.equal(await app.value("#drawing-template"),"blank");
+    await chooseBoard(app,"hockeyHalf");
+    const half=await drawingHash(app);
+    await chooseBoard(app,"hockeyFull");
+    full=await drawingHash(app);
+    await chooseBoard(app,"hockeyQuarter");
+    quarter=await drawingHash(app);
+    assert.equal(new Set([blank,full,half,quarter]).size,4);
+    // The central goal back, its circle, and the 25-yard line all show up on this board.
+    const markings=await app.evaluate(`[168,438,580].map(y=>{
+      const samples=document.querySelector("#journal-ink").getContext("2d").getImageData(510,y-3,5,7).data;
+      return samples.some((r,i)=>i%4===0 && r<130 && samples[i+1]<160);
+    })`);
+    assert.deepEqual(markings,[true,true,true]);
+    await chooseBoard(app,"hockeyFull");
+    await preparePreviewScreenshots(app);
+    await savePreviewScreenshot(app,"ipad-hockey-full");
+    const record=(await app.stored()).drafts[0];
+    journalID=record.id;
+    assert.ok(record.entry.workingSketch);
+    assert.equal(await app.evaluate('document.querySelector("[data-action=drawing-undo]").disabled'),true);
+    await app.action("back"); await waitForHeading(app,"오늘의 기록");
+    await app.evaluate("window.confirm=()=>false");
+    await app.action("confirm"); await afterWrites(app);
+    assert.equal((await app.stored()).entries.length,0);
+  },{afterRelaunch:async ({app})=>{
+    await preparePreviewScreenshots(app);
+    await app.send("Emulation.setDeviceMetricsOverride",{width:1450,height:980,deviceScaleFactor:1,mobile:false});
+    await app.click('[data-device="ipad"]');
+    await app.action("new");
+    await openDrawingPage(app);
+    assert.equal(await app.value("#drawing-template"),"hockeyFull");
+    await until("restored court without pen strokes",async()=>await drawingHash(app)===full);
+    await app.action("drawing-attach"); await waitForHeading(app,"오늘의 기록");
+    await openDrawingPage(app);
+    assert.equal(await app.value("#drawing-template"),"blank","an attached board does not set the next page's background");
+    await chooseBoard(app,"hockeyQuarter");
+    await app.input("#ink-color","#b3462b");
+    await inkLine(app,"pen",[.24,.58],[.50,.32],[[.37,.58],[.45,.48]]);
+    const line=await drawingHash(app);
+    assert.notEqual(line,quarter);
+    await chooseBoard(app,"hockeyHalf");
+    await chooseBoard(app,"hockeyQuarter");
+    assert.equal(await drawingHash(app),line,"changing boards retains ink coordinates");
+    await app.action("drawing-undo"); await afterWrites(app);
+    assert.equal(await drawingHash(app),quarter,"undo leaves the empty board intact");
+    await inkLine(app,"touch",[.24,.58],[.50,.32],[[.37,.58],[.45,.48]]);
+    await inkLine(app,"pen",[.462,.359],[.511,.367],[[.50,.32]]);
+    withInk=await drawingHash(app);
+    assert.notEqual(withInk,quarter);
+    await app.send("Emulation.setDeviceMetricsOverride",{width:750,height:1000,deviceScaleFactor:1,mobile:false});
+    assert.equal(await drawingHash(app),withInk,"the court and strokes keep their logical dimensions");
+    await app.send("Emulation.setDeviceMetricsOverride",{width:1450,height:980,deviceScaleFactor:1,mobile:false});
+    await app.evaluate('document.querySelector("#screen").scrollTo({top:0,behavior:"instant"})');
+    await savePreviewScreenshot(app,"ipad-hockey-quarter");
+    await app.action("drawing-attach"); await waitForHeading(app,"오늘의 기록");
+    await app.action("confirm"); await waitForHeading(app,"오늘");
+    const [entry]=(await app.stored()).entries;
+    assert.equal(entry.id,journalID);
+    assert.equal(entry.workingSketch,undefined);
+    assert.deepEqual(entry.attachments.map(item=>item.kind),["drawing","drawing"]);
+    await app.click(action("detail","id",entry.id));
+    await waitForHeading(app,"숏 코너");
+    for (const [i,hash] of [full,withInk].entries()) {
+      await app.click(action("attachment-open","id",entry.attachments[i].id));
+      await waitForHeading(app,"그림");
+      await app.reload();
+      await until("stored PNG loaded",()=>app.evaluate('Boolean(document.querySelector(".attachment-full")?.naturalWidth)'));
+      assert.equal(await drawingHash(app,".attachment-full"),hash);
+      await app.action("back"); await waitForHeading(app,"숏 코너");
+    }
+    await app.action("copy"); await waitForHeading(app,"오늘의 기록");
+    assert.equal(await app.visible("[data-media-blob]"),false);
+    await openDrawingPage(app);
+    assert.equal(await app.value("#drawing-template"),"blank");
+  }});
+});
+
+test("코트가 늦게 도착하거나 열리지 않으면 올바른 코트로만 첨부한다",()=>withPreview(async({app})=>{
+  await app.click('[data-device="ipad"]');
+  await app.action("new"); await openDrawingPage(app);
+  await app.evaluate(`{
+    const decode=HTMLImageElement.prototype.decode;
+    window.slowFull=new Promise(resolve=>window.finishFull=resolve);
+    let failed=false;
+    HTMLImageElement.prototype.decode=async function() {
+      if (this.src===hockeyBoardArt.hockeyFull) await window.slowFull;
+      if (this.src===hockeyBoardArt.hockeyHalf && !failed) { failed=true; throw Error("test image read failure"); }
+      return decode.call(this);
+    };
+  }`);
+  await app.input("#drawing-template","hockeyFull"); await afterWrites(app);
+  assert.equal(await app.evaluate('document.querySelector("[data-action=drawing-attach]").disabled'),true);
+  await chooseBoard(app,"hockeyQuarter");
+  const quarter=await drawingHash(app);
+  await app.evaluate("window.finishFull()");
+  await app.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+  assert.equal(await drawingHash(app),quarter);
+  await app.input("#drawing-template","hockeyHalf");
+  await until("failed board offers a retry",()=>app.visible("#drawing-retry"));
+  assert.equal(await app.evaluate('document.querySelector("[data-action=drawing-attach]").disabled'),true);
+  await app.click("#drawing-retry");
+  await until("retry enables attachment",()=>app.evaluate('!document.querySelector("[data-action=drawing-attach]").disabled'));
+  assert.notEqual(await drawingHash(app),quarter);
+}));
+
+test("같은 그림을 두 창에서 고치면 각 코트와 필기를 별도 일지 초안으로 보관한다",()=>withPreview(async({app,newTab})=>{
+  await app.click('[data-device="ipad"]');
+  await app.action("new"); await app.input(exerciseName,"패스 연습");
+  await openDrawingPage(app); await chooseBoard(app,"hockeyFull");
+  await inkLine(app,"pen",[.4,.65],[.58,.35]);
+  const originalID=(await app.stored()).drafts[0].id;
+  const other=await newTab();
+  await other.click('[data-device="ipad"]');
+  await other.action("new"); await openDrawingPage(other);
+  assert.equal(await other.value("#drawing-template"),"hockeyFull");
+  await chooseBoard(app,"hockeyQuarter");
+  await chooseBoard(other,"hockeyHalf");
+  await until("conflict copy available",()=>other.visible('[data-action="copy-conflict"]'));
+  assert.match(await other.evaluate('document.querySelector("#drawing-status").textContent'),/아직 일지 초안에 저장되지/);
+  await other.action("back"); await afterWrites(other);
+  assert.equal(await other.visible("#drawing-template"),true);
+  await other.action("copy-conflict"); await waitForHeading(other,"오늘의 기록");
+
+  const entries=(await other.stored()).drafts.map(item=>item.entry);
+  assert.equal(entries.length,2);
+  const sketches=[];
+  for (const entry of entries) {
+    assert.equal(entry.exercises[0].name,"패스 연습");
+    const sketch=await other.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify("workout-log.drawing."+entry.workingSketch)}))`);
+    assert.equal(sketch.template,entry.id===originalID ? "hockeyQuarter" : "hockeyHalf");
+    assert.equal(sketch.strokes.length,1);
+    sketches.push(sketch);
+  }
+  assert.deepEqual(sketches[0].strokes,sketches[1].strokes);
+  await openDrawingPage(other);
+  assert.equal(await other.value("#drawing-template"),"hockeyHalf");
+}));
+
 test("읽을 수 없는 사진은 추가되지 않고 일지 초안은 그대로 남는다",()=>withPreview(async ({app})=>{
   await app.action("new");
   await app.input(exerciseName,"플랭크");

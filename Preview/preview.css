@@ -324,7 +324,9 @@ textarea { min-height: 58px; resize: vertical; }
 .attachment-tile .quiet { width: 100%; min-height: 44px; border-top: 1px solid var(--line); }
 .attachment-full { display: block; width: 100%; height: auto; max-height: 74dvh; object-fit: contain; background: #fff; border-radius: 10px; }
 .drawing-tools { justify-content: space-between; margin: 12px 0 8px; }
-.drawing-tools label { display: inline-flex; align-items: center; gap: 5px; }
+.drawing-tools label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.drawing-tools select { width: auto; max-width: 100%; min-height: 44px; padding: 5px 10px; color: var(--ink);
+  background: #fffdf7; border: 1px solid var(--line); border-radius: 8px; }
 .drawing-tools input[type=color] { width: 44px; height: 44px; padding: 4px; }
 #journal-ink { display: block; width: 100%; height: auto; aspect-ratio: 4/3; border: 1px solid var(--line);
   border-radius: 8px; background: #fff; touch-action: none; user-select: none; cursor: crosshair; }

@@ -19,6 +19,10 @@
 
 일지를 작성하거나 수정할 때 **첨부 → 사진 첨부**에서 사진을 고릅니다. iPad에서는 **그림 그리기**를 열어 펜·형광펜·지우개로 표시한 뒤 **일지에 첨부**를 누릅니다. 그리다가 닫으면 같은 일지에서 **그림 이어 그리기**로 다시 열 수 있습니다. Windows에서도 미리보기 설정에서 **iPad**를 선택하면 마우스나 펜으로 그려 볼 수 있습니다.
 
+**그리기 템플릿**은 백지로 시작합니다. 필드하키 **전체 코트**는 좌우 골대 사이의 전체 경기장, **하프 코트**는 위쪽 골대부터 중앙선까지를 보여줍니다. **25yd 쿼터 코트**는 위쪽 골대부터 22.90m 선까지 확대해 슈팅 서클과 페널티 스팟을 표시합니다. 도판은 실외 11인제 경기장 비율로 그렸고 서클 바깥의 점선은 작은 화면에서도 잘 보이도록 길이를 늘렸습니다. [FIH 경기장 규격 §1.3–1.5](https://www.fih.hockey/static-assets/pdf/02_2026-11-10_fih_rules_of_hockey_2027_clean.pdf#page=61)
+
+도중에 템플릿을 바꿔도 그린 획은 같은 자리에 남습니다. 지우개를 쓰거나 마지막 획을 되돌려도 코트 선은 남습니다. 코트만 골라 첨부할 수도 있습니다. 첨부하면 그때의 배경과 획이 한 장의 이미지로 저장되고, 다음 그림은 다시 백지에서 시작합니다.
+
 첨부한 이미지를 누르면 크게 볼 수 있습니다. 확정된 일지의 첨부를 바꾸려면 **수정**을 누르세요. 수정 초안을 버리면 원래 첨부가 남고, 지난 기록을 오늘로 가져오거나 루틴을 저장할 때는 그날의 이미지가 원래 일지에만 남습니다. 일지와 첨부는 각 기기에 저장됩니다.
 
 ## iPhone·iPad 앱 실행
@@ -42,7 +46,7 @@ Apple Silicon Mac에서 앱 화면을 바로 보려면 GitHub의 **Actions → W
 
 ### 데이터와 향후 연결
 
-iPhone·iPad 앱은 기존 v1~v3 일지를 열고 다음 저장부터 v4 형식을 사용합니다. 일지에는 첨부의 ID와 종류를 기록하고, 이미지와 작성 중인 스케치는 일지 옆의 앱 전용 폴더에 보관합니다. 일지 메타데이터를 성공적으로 저장한 뒤에만 사용이 끝난 첨부를 정리합니다. 이전 앱은 지원하는 버전보다 높은 파일을 열 때 쓰기를 중단합니다.
+iPhone·iPad 앱은 기존 v1~v4 일지를 열고 다음 저장부터 선택한 그리기 템플릿을 보관하는 v5 형식을 사용합니다. 이전 버전에서 그리던 획은 백지 위에 그대로 복원됩니다. 일지에는 첨부의 ID와 종류를 기록하고, 이미지와 작성 중인 획은 앱 전용 폴더에 보관합니다. 일지 메타데이터를 성공적으로 저장한 뒤에만 사용이 끝난 첨부를 정리합니다. 이전 앱은 지원하는 버전보다 높은 파일을 열 때 쓰기를 중단합니다.
 
 숙련 목표를 쓰다가 원본 운동이나 세트 조건을 바꾸면 해당 목표의 생성을 멈추고 조건을 다시 선택할 수 있습니다. 마지막 세트 횟수만 달라지면 같은 조건으로 이어 씁니다. 이전 버전에서 쓴 목표값은 원문으로 보관하고, 사용할 운동을 확인한 뒤 직접 불러올 수 있습니다.
 
@@ -96,6 +100,7 @@ iPhone과 iPad에서는 앱 전용 파일에 Apple의 파일 보호를 적용합
 | --- | --- |
 | 초안 생성과 세트 입력 | [JournalEntry.swift](BodyNoteCore/Sources/BodyNoteCore/JournalEntry.swift), [JournalEditor.swift](BodyNote/JournalEditor.swift) |
 | 사진 첨부와 iPad 그리기 | [미디어 보관](BodyNoteCore/Sources/BodyNoteCore/JournalAttachment.swift), [갤러리](BodyNote/JournalAttachmentViews.swift), [그림 편집](BodyNote/JournalDrawingView.swift) |
+| 필드하키 코트 도판 | [생성 도구](Scripts/generate-hockey-boards.py) · Python과 Pillow로 실행하면 앱 이미지와 오프라인 미리보기용 이미지를 함께 갱신합니다. |
 | 미완성 숫자와 루틴 초안 복원 | [WorkoutDraft.swift](BodyNoteCore/Sources/BodyNoteCore/WorkoutDraft.swift), [브라우저 작업 화면](Preview/workspace.js) |
 | 7일 집계와 회복 안내 | [Tracking.swift](BodyNoteCore/Sources/BodyNoteCore/Tracking.swift), [주간 화면](BodyNote/WeeklyTrackingView.swift) |
 | 동물별 대화와 기기 모델·알림 | [TrainingCoach.swift](BodyNoteCore/Sources/BodyNoteCore/TrainingCoach.swift), [CoachView.swift](BodyNote/CoachView.swift) |

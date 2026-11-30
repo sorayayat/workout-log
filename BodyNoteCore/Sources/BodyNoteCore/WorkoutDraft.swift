@@ -9,6 +9,8 @@ public struct WorkoutDraft: Codable, Identifiable, Equatable {
     public var parentID: UUID?
     // Cleared in the same notebook write that attaches the rendered image.
     public var drawingID: UUID?
+    // Older drafts and new sketches start on blank paper.
+    public var drawingTemplate: JournalDrawingTemplate?
     // Keep even unfinished numbers (e.g. an empty rep count or "12.") exactly as typed.
     public var numbers: [String: String] = [:]
     public var id: UUID { entry.id }
@@ -20,6 +22,14 @@ public struct WorkoutDraft: Codable, Identifiable, Equatable {
         self.name = name
         self.routineID = routineID
         self.parentID = parentID
+    }
+
+    public mutating func appendAttachment(_ attachment: JournalAttachment) {
+        entry.attachments.append(attachment)
+        if attachment.kind == .drawing {
+            drawingID = nil
+            drawingTemplate = nil
+        }
     }
 
     public var label: String {

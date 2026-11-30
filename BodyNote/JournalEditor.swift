@@ -65,7 +65,8 @@ struct JournalEditor: View {
     private var importingPhotos: Bool { !selectedPhotos.isEmpty }
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
     private var scratchExists: Bool {
-        draft.drawingID.map { store.media.hasDrawingDraft(for: $0) } ?? false
+        guard let id = draft.drawingID else { return false }
+        return (draft.drawingTemplate ?? .blank) != .blank || store.media.hasDrawingDraft(for: id)
     }
 
     init(initial: WorkoutDraft, editing: Bool) {
@@ -143,7 +144,13 @@ struct JournalEditor: View {
         .onDisappear { selectedPhotos = [] }
         .fullScreenCover(item: $presentedDrawing, onDismiss: { hasSketch = scratchExists }) { presented in
             NavigationStack {
-                JournalDrawingView(draftID: presented.id) { data in
+                JournalDrawingView(draftID: presented.id, initialTemplate: draft.drawingTemplate ?? .blank,
+                                   onTemplateChange: { template in
+                    guard draft.drawingID == presented.id else { throw CocoaError(.userCancelled) }
+                    var next = draft
+                    next.drawingTemplate = template == .blank ? nil : template
+                    try keepDraft(next)
+                }) { data in
                     guard draft.drawingID == presented.id else { throw CocoaError(.userCancelled) }
                     try appendAttachment(data, kind: .drawing)
                 }
@@ -233,8 +240,7 @@ struct JournalEditor: View {
         var next = draft
         next.drawingID = drawingID
         do {
-            try store.update { $0.keepDraft(next) }
-            draft = next
+            try keepDraft(next)
             presentedDrawing = PresentedDrawing(id: drawingID)
         } catch { self.error = error.localizedDescription }
     }
@@ -243,15 +249,17 @@ struct JournalEditor: View {
         let attachment = JournalAttachment(kind: kind)
         try store.media.write(data, for: attachment)
         var next = draft
-        next.entry.attachments.append(attachment)
-        if kind == .drawing { next.drawingID = nil }
-        try store.update { $0.keepDraft(next) }
-        draft = next
+        next.appendAttachment(attachment)
+        try keepDraft(next)
     }
 
     private func removeAttachment(_ attachment: JournalAttachment) throws {
         var next = draft
         next.entry.attachments.removeAll { $0.id == attachment.id }
+        try keepDraft(next)
+    }
+
+    private func keepDraft(_ next: WorkoutDraft) throws {
         try store.update { $0.keepDraft(next) }
         draft = next
     }

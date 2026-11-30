@@ -278,15 +278,9 @@ final class WorkoutJournalUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
 
         let app = launchSession()
+        openNewRestDrawing(in: app)
         let record = app.buttons["workout.record"]
-        XCTAssertTrue(record.waitForExistence(timeout: 10))
-        record.tap()
-        let rest = app.segmentedControls.buttons["휴식"]
-        XCTAssertTrue(rest.waitForExistence(timeout: 8))
-        rest.tap()
         let draw = app.buttons["journal.attachment.draw"]
-        reveal(draw, in: app, swipingUp: true)
-        draw.tap()
         let paper = app.descendants(matching: .any)["journal.drawing.canvas"].firstMatch
         let attach = app.buttons["journal.drawing.attach"]
         XCTAssertTrue(paper.waitForExistence(timeout: 8))
@@ -321,6 +315,99 @@ final class WorkoutJournalUITests: XCTestCase {
         let image = app.images["journal.attachment.image"].firstMatch
         XCTAssertTrue(image.waitForExistence(timeout: 8))
         XCTAssertTrue(hasCentralInk(image.screenshot()), "저장한 이미지 중앙에 그린 펜 자국이 보여야 합니다.")
+    }
+
+    @MainActor
+    func testIPadHockeyBoardsKeepInkInTheExportedQuarterCourt() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "필드하키 보드는 iPad에서 확인합니다.")
+        XCUIDevice.shared.orientation = .portrait
+        let app = launchSession()
+        openNewRestDrawing(in: app)
+        let draw = app.buttons["journal.attachment.draw"]
+        let template = app.buttons["journal.drawing.template"]
+        let attach = app.buttons["journal.drawing.attach"]
+        let drawings = app.buttons.matching(NSPredicate(format: "identifier == %@", "journal.attachment.thumbnail.drawing"))
+
+        assertValue("백지", in: template)
+        XCTAssertFalse(attach.isEnabled)
+        selectDrawingTemplate("hockeyFull", title: "전체 코트", in: app)
+        app.buttons["journal.drawing.close"].tap()
+        reveal(draw, in: app, swipingUp: true)
+        XCTAssertEqual(draw.label, "그림 이어 그리기")
+        draw.tap()
+        assertValue("전체 코트", in: template)
+        XCTAssertTrue(attach.isEnabled, "선택한 코트는 펜 자국이 없어도 일지에 남길 수 있어야 합니다.")
+        attach.tap()
+        XCTAssertTrue(drawings.firstMatch.waitForExistence(timeout: 8))
+        reveal(draw, in: app, swipingUp: true)
+        draw.tap()
+        assertValue("백지", in: template)
+        XCTAssertFalse(attach.isEnabled, "새 그림은 이전 그림이나 코트를 상속하지 않아야 합니다.")
+
+        selectDrawingTemplate("hockeyHalf", title: "하프 코트", in: app)
+        let paper = app.descendants(matching: .any)["journal.drawing.canvas"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 8))
+        let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.24, dy: 0.50))
+        let end = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.50))
+        start.press(forDuration: 0.15, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        selectDrawingTemplate("hockeyQuarter", title: "25yd 쿼터 코트", in: app)
+        app.terminate()
+        app.launch()
+
+        let record = app.buttons["workout.record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 10))
+        record.tap()
+        reveal(draw, in: app, swipingUp: true)
+        draw.tap()
+        assertValue("25yd 쿼터 코트", in: template)
+        attach.tap()
+        let quarter = drawings.element(boundBy: 1)
+        XCTAssertTrue(quarter.waitForExistence(timeout: 8))
+        let confirm = app.buttons["workout.confirm"]
+        reveal(confirm, in: app, swipingUp: true)
+        confirm.tap()
+        openJournalEntry("휴식 기록", in: app)
+        reveal(quarter, in: app, swipingUp: true)
+        XCTAssertEqual(drawings.count, 2)
+        quarter.tap()
+        let image = app.images["journal.attachment.image"].firstMatch
+        XCTAssertTrue(image.waitForExistence(timeout: 8))
+        let screenshot = image.screenshot()
+        let result = XCTAttachment(screenshot: screenshot)
+        result.name = "25yd quarter court saved with a pen stroke"
+        result.lifetime = .keepAlways
+        add(result)
+        try assertQuarterCourtAndPen(in: screenshot)
+    }
+
+    @MainActor
+    private func openNewRestDrawing(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let record = app.buttons["workout.record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 10), file: file, line: line)
+        record.tap()
+        let rest = app.segmentedControls.buttons["휴식"]
+        XCTAssertTrue(rest.waitForExistence(timeout: 8), file: file, line: line)
+        rest.tap()
+        let draw = app.buttons["journal.attachment.draw"]
+        reveal(draw, in: app, swipingUp: true, file: file, line: line)
+        draw.tap()
+    }
+
+    @MainActor
+    private func selectDrawingTemplate(_ id: String, title: String, in app: XCUIApplication,
+                                       file: StaticString = #filePath, line: UInt = #line) {
+        let menu = app.buttons["journal.drawing.template"]
+        menu.tap()
+        let option = app.descendants(matching: .any)["journal.drawing.template.\(id)"].firstMatch
+        if option.waitForExistence(timeout: 2) {
+            option.tap()
+        } else {
+            // Some system menu presentations retain the title and drop the SwiftUI item identifier.
+            let titledOption = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch
+            XCTAssertTrue(titledOption.waitForExistence(timeout: 5), file: file, line: line)
+            titledOption.tap()
+        }
+        assertValue(title, in: menu, file: file, line: line)
     }
 
     @MainActor
@@ -406,6 +493,50 @@ final class WorkoutJournalUITests: XCTestCase {
         guard rendered else { return false }
         let center = (size / 4)..<(3 * size / 4)
         return center.contains { y in center.contains { x in pixels[y * size + x] < 180 } }
+    }
+
+    @MainActor
+    private func assertQuarterCourtAndPen(in screenshot: XCUIScreenshot,
+                                         file: StaticString = #filePath, line: UInt = #line) throws {
+        let image = try XCTUnwrap(screenshot.image.cgImage, file: file, line: line)
+        let width = CGFloat(image.width), height = CGFloat(image.height)
+        // The gallery fits the exported 1024 × 768 page into an arbitrarily sized sheet.
+        let scale = min(width / 1024, height / 768)
+        let pageX = (width - 1024 * scale) / 2, pageY = (height - 768 * scale) / 2
+        let rgb = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB), file: file, line: line)
+        func count(in region: CGRect, matching color: (Int, Int, Int) -> Bool) throws -> Int {
+            let sample = CGRect(x: pageX + region.minX * scale, y: pageY + region.minY * scale,
+                                width: region.width * scale, height: region.height * scale).integral
+            let crop = try XCTUnwrap(image.cropping(to: sample), file: file, line: line)
+            var rgba = [UInt8](repeating: 0, count: crop.width * crop.height * 4)
+            let format = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue
+            try rgba.withUnsafeMutableBytes { buffer in
+                let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: crop.width, height: crop.height,
+                    bitsPerComponent: 8, bytesPerRow: crop.width * 4, space: rgb, bitmapInfo: format), file: file, line: line)
+                context.draw(crop, in: CGRect(x: 0, y: 0, width: CGFloat(crop.width), height: CGFloat(crop.height)))
+            }
+            return stride(from: 0, to: rgba.count, by: 4).filter { i in
+                color(Int(rgba[i]), Int(rgba[i + 1]), Int(rgba[i + 2]))
+            }.count
+        }
+        // Sample the rear goal bar (above the baseline) and the center of the shooting circle.
+        let goal = try count(in: CGRect(x: 488, y: 157, width: 48, height: 22)) { r, g, b in
+            r < 52 && g < 100 && g - r > 30 && g - b > 10
+        }
+        let circle = try count(in: CGRect(x: 488, y: 428, width: 19, height: 22)) { r, g, b in
+            r < 125 && g < 163 && g - r > 28 && g - b > 12
+        }
+        let turf = try count(in: CGRect(x: 220, y: 298, width: 30, height: 24)) { r, g, b in
+            r > 175 && g > 200 && g - r > 7 && g - b > 9
+        }
+        // The black stroke was drawn on the half court, before switching and relaunching.
+        let ink = try count(in: CGRect(x: 251, y: 373, width: 177, height: 22)) { r, g, b in
+            max(r, g, b) < 120 && max(r, g, b) - min(r, g, b) < 14
+        }
+        XCTAssertGreaterThan(goal, 3, "쿼터 코트 상단 중앙 골대가 첨부 이미지에 보여야 합니다.", file: file, line: line)
+        XCTAssertGreaterThan(circle, 3, "골대 앞 슈팅 서클 선이 남아야 합니다.", file: file, line: line)
+        XCTAssertGreaterThan(turf, 10, "저장한 도판에 잔디 바탕이 보여야 합니다.", file: file, line: line)
+        XCTAssertGreaterThan(ink, 5, "하프 코트에서 그린 검은 선이 쿼터 코트의 같은 위치에 남아야 합니다.", file: file, line: line)
     }
 
     @MainActor

@@ -89,14 +89,19 @@ final class JournalAttachmentTests: XCTestCase {
             var draft = WorkoutDraft(JournalEntry(kind: .rest))
             let sketchID = UUID()
             draft.drawingID = sketchID
+            draft.drawingTemplate = .hockeyQuarter
+            let photo = JournalAttachment(kind: .photo)
+            try file.media.write(Data([7]), for: photo)
+            draft.appendAttachment(photo)
+            XCTAssertEqual(draft.drawingID, sketchID)
+            XCTAssertEqual(draft.drawingTemplate, .hockeyQuarter)
             book.keepDraft(draft)
             try file.save(book)
             let strokes = Data([9, 8, 7])
             try file.media.saveDrawingDraft(strokes, for: sketchID)
             let rendered = JournalAttachment(kind: .drawing)
             try file.media.write(Data([6]), for: rendered)
-            draft.entry.attachments = [rendered]
-            draft.drawingID = nil
+            draft.appendAttachment(rendered)
             book.keepDraft(draft)
             try file.save(book)
             XCTAssertFalse(file.media.hasDrawingDraft(for: sketchID))
@@ -105,10 +110,59 @@ final class JournalAttachmentTests: XCTestCase {
             // Simulate termination after the metadata commit but before deleting the scratch file.
             try file.media.saveDrawingDraft(strokes, for: sketchID)
             let reopened = try file.load()
-            XCTAssertEqual(reopened.drafts.first?.entry.attachments, [rendered])
+            XCTAssertEqual(reopened.drafts.first?.entry.attachments, [photo, rendered])
             XCTAssertNil(reopened.drafts.first?.drawingID)
+            XCTAssertNil(reopened.drafts.first?.drawingTemplate)
             XCTAssertFalse(file.media.hasDrawingDraft(for: sketchID))
             XCTAssertEqual(reopened.xp, 0)
+        }
+    }
+
+    func testV4SketchKeepsItsInkWhenSwitchingTemplatesAndReopening() throws {
+        try withFile { file in
+            let sketchID = UUID()
+            let ink = Data([1, 3, 5])
+            var original = WorkoutDraft(JournalEntry(kind: .rest))
+            original.drawingID = sketchID
+            var old = Notebook()
+            old.keepDraft(original)
+            let payload = try JSONSerialization.jsonObject(with: JSONEncoder().encode(old))
+            let v4 = try JSONSerialization.data(withJSONObject: ["version": 4, "notebook": payload])
+            try file.media.saveDrawingDraft(ink, for: sketchID)
+            try v4.write(to: file.url)
+
+            var book = try file.load()
+            var draft = try XCTUnwrap(book.drafts.first)
+            XCTAssertEqual(draft.drawingTemplate ?? .blank, .blank)
+            XCTAssertEqual(try Data(contentsOf: file.url), v4)
+            for selected in [JournalDrawingTemplate.hockeyFull, .hockeyHalf, .hockeyQuarter] {
+                draft.drawingTemplate = selected
+                book.keepDraft(draft)
+                try file.save(book)
+                let reopened = try NotebookFile(url: file.url).load()
+                XCTAssertEqual(reopened.drafts.first?.drawingTemplate, selected)
+                XCTAssertEqual(reopened.drafts.first?.drawingID, sketchID)
+                XCTAssertEqual(try file.media.drawingDraft(for: sketchID), ink)
+            }
+        }
+    }
+
+    func testBoardWithNoStrokesCanRemainInAnUnconfirmedDraft() throws {
+        try withFile { file in
+            var book = Notebook()
+            var draft = WorkoutDraft(JournalEntry(kind: .rest))
+            let id = UUID()
+            draft.drawingID = id
+            draft.drawingTemplate = .hockeyQuarter
+            book.keepDraft(draft)
+            try file.save(book)
+
+            let reopened = try NotebookFile(url: file.url).load()
+            XCTAssertEqual(reopened.drafts.first?.drawingTemplate, .hockeyQuarter)
+            XCTAssertNil(try file.media.drawingDraft(for: id))
+            XCTAssertTrue(reopened.entries.isEmpty)
+            XCTAssertEqual(reopened.xp, 0)
+            XCTAssertNil(WorkoutDraft(reopened.newTrainingDraft()).drawingTemplate)
         }
     }
 
@@ -164,7 +218,7 @@ final class JournalAttachmentTests: XCTestCase {
             try file.save(book)
             XCTAssertEqual(try file.load().entries.first?.attachments, [photo])
             let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any])
-            XCTAssertEqual(envelope["version"] as? Int, 4)
+            XCTAssertEqual(envelope["version"] as? Int, 5)
         }
     }
 }
