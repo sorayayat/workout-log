@@ -101,6 +101,7 @@ iPhone과 iPad에서는 앱 전용 파일에 Apple의 파일 보호를 적용합
 | 초안 생성과 세트 입력 | [JournalEntry.swift](BodyNoteCore/Sources/BodyNoteCore/JournalEntry.swift), [JournalEditor.swift](BodyNote/JournalEditor.swift) |
 | 사진 첨부와 iPad 그리기 | [미디어 보관](BodyNoteCore/Sources/BodyNoteCore/JournalAttachment.swift), [갤러리](BodyNote/JournalAttachmentViews.swift), [그림 편집](BodyNote/JournalDrawingView.swift) |
 | 필드하키 코트 도판 | [생성 도구](Scripts/generate-hockey-boards.py) · Python과 Pillow로 실행하면 앱 이미지와 오프라인 미리보기용 이미지를 함께 갱신합니다. |
+| 일지의 득점 표현 | [공통 판정 규칙](BodyNoteCore/Sources/BodyNoteCore/Resources/goal-report.json)을 수정한 뒤 `node Scripts/sync-goal-report.mjs`로 Windows 미리보기에 반영합니다. |
 | 미완성 숫자와 루틴 초안 복원 | [WorkoutDraft.swift](BodyNoteCore/Sources/BodyNoteCore/WorkoutDraft.swift), [브라우저 작업 화면](Preview/workspace.js) |
 | 7일 집계와 회복 안내 | [Tracking.swift](BodyNoteCore/Sources/BodyNoteCore/Tracking.swift), [주간 화면](BodyNote/WeeklyTrackingView.swift) |
 | 동물별 대화와 기기 모델·알림 | [TrainingCoach.swift](BodyNoteCore/Sources/BodyNoteCore/TrainingCoach.swift), [CoachView.swift](BodyNote/CoachView.swift) |

@@ -95,6 +95,7 @@ struct JournalEditor: View {
                             })) {
                                 ForEach(TrainingSport.available, id: \.self) { skin in Text(skin.title).tag(skin) }
                             }
+                            .accessibilityIdentifier("journal.entry.skin")
                         }
                     }
                 }
@@ -128,6 +129,7 @@ struct JournalEditor: View {
                     }
                 }
                 TextField("일지 메모 (선택)", text: fields.entry.note, axis: .vertical)
+                    .accessibilityIdentifier("journal.entry.note")
             }
             attachmentSection
             Section {

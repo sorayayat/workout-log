@@ -137,11 +137,13 @@ function save(next, replace = false) {
     return false;
   }
 }
-function notify(text) {
+function notify(text, scorer = null) {
   clearTimeout(noticeTimer);
-  $("#notice").hidden = false;
-  $("#notice").textContent = text;
-  noticeTimer = setTimeout(() => { $("#notice").hidden = true; }, 4500);
+  const notice = $("#notice");
+  notice.hidden = false;
+  if (scorer) notice.innerHTML = goalCelebration(scorer,text);
+  else notice.textContent = text;
+  noticeTimer = setTimeout(() => { notice.hidden = true; }, 4500);
 }
 function page() { return pages[pages.length - 1]; }
 function trainingControlKey(el) {
@@ -540,6 +542,7 @@ function confirmEntry() {
   const next = structuredClone(book);
   const entry = structuredClone(draft);
   const old = next.entries.findIndex((e) => e.id === entry.id);
+  const previous = next.entries[old];
   if (entry.kind === "rest") {
     entry.exercises = []; entry.after = ""; entry.effort = ""; delete entry.sport; delete entry.recordedAthlete;
   } else {
@@ -564,6 +567,8 @@ function confirmEntry() {
     delete entry.workingSketch;
   }
   if (!finishEditor(next,entry.id)) return;
+  const scored = reportsPersonalGoal(entry) && (!previous || !reportsPersonalGoal(previous));
+  const scorer = scored ? recordAppearance(entry) : null;
   home("today",true);
   const after = stats();
   if (after.xp > before.xp) {
@@ -571,8 +576,12 @@ function confirmEntry() {
     showMotion(levelUp ? "levelUp" : "run", 2400, levelUp);
   }
   const earned = [...earnedSkillGoalIDs()].filter((id) => !previousBadges.has(id)).length;
-  notify("일지를 저장했어요" + (after.xp > before.xp ? " · +10 XP" : "") +
-    (after.level > before.level ? ` · 레벨 ${after.level}!` : "") + (earned ? ` · 숙련 배지 ${earned}개 획득` : ""));
+  const receipt = "일지를 저장했어요" + (after.xp > before.xp ? " · +10 XP" : "") +
+    (after.level > before.level ? ` · 레벨 ${after.level}!` : "") + (earned ? ` · 숙련 배지 ${earned}개 획득` : "");
+  if (scorer && activeWrite) {
+    // A staged IndexedDB write can still abort after the editor closes.
+    activeWrite.table.transaction.addEventListener("complete",()=>notify(receipt,scorer),{once:true});
+  } else notify(receipt,scorer);
 }
 
 listenToWrites(document,"input", ({target: t}, value) => {

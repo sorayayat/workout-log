@@ -8,8 +8,9 @@ let package = Package(
     targets: [
         .target(name: "BodyNoteCore", resources: [
             .process("Resources/exercise-catalog.json"),
+            .process("Resources/goal-report.json"),
             .copy("Resources/ExerciseArt")
         ]),
-        .testTarget(name: "BodyNoteCoreTests", dependencies: ["BodyNoteCore"])
+        .testTarget(name: "BodyNoteCoreTests", dependencies: ["BodyNoteCore"], resources: [.process("Fixtures")])
     ]
 )
