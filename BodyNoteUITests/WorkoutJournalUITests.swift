@@ -515,9 +515,14 @@ final class WorkoutJournalUITests: XCTestCase {
                     bitsPerComponent: 8, bytesPerRow: crop.width * 4, space: rgb, bitmapInfo: format), file: file, line: line)
                 context.draw(crop, in: CGRect(x: 0, y: 0, width: CGFloat(crop.width), height: CGFloat(crop.height)))
             }
-            return stride(from: 0, to: rgba.count, by: 4).filter { i in
-                color(Int(rgba[i]), Int(rgba[i + 1]), Int(rgba[i + 2]))
-            }.count
+            var matches = 0
+            for offset in stride(from: 0, to: rgba.count, by: 4) {
+                let red = Int(rgba[offset])
+                let green = Int(rgba[offset + 1])
+                let blue = Int(rgba[offset + 2])
+                if color(red, green, blue) { matches += 1 }
+            }
+            return matches
         }
         // Sample the rear goal bar (above the baseline) and the center of the shooting circle.
         let goal = try count(in: CGRect(x: 488, y: 157, width: 48, height: 22)) { r, g, b in
