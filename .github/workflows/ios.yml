@@ -35,6 +35,35 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+      - name: Export sleep and fatigue screenshots
+        env:
+          RESULT: ${{ runner.temp }}/WorkoutLog.xcresult
+          PREVIEW: ${{ runner.temp }}/preview
+        run: |
+          exported=$(mktemp -d)
+          xcrun xcresulttool export attachments --path "$RESULT" --output-path "$exported"
+          python3 - "$exported" "$PREVIEW" <<'PY'
+          import json, pathlib, shutil, sys
+          source, preview = map(pathlib.Path, sys.argv[1:])
+          preview.mkdir()
+          names = {"sleep-fatigue-editor", "sleep-fatigue-journal"}
+          for test in json.loads((source / "manifest.json").read_text()):
+              for attachment in test["attachments"]:
+                  name = attachment.get("suggestedHumanReadableName", "")
+                  for stem in names:
+                      if name.startswith(stem):
+                          shutil.copyfile(source / attachment["exportedFileName"], preview / (stem + ".png"))
+          for stem in names:
+              if (preview / (stem + ".png")).read_bytes()[:8] != bytes.fromhex("89504e470d0a1a0a"):
+                  sys.exit(f"Expected PNG screenshot for {stem}")
+          PY
+      - name: Publish simulator screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorkoutLog-${{ matrix.family }}-preview
+          path: ${{ runner.temp }}/preview/*.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Retain failed simulator results
         if: failure()
         uses: actions/upload-artifact@v4

@@ -125,6 +125,7 @@ struct JournalEditor: View {
                     Text("기록 안 함").tag(nil as FatigueLevel?)
                     ForEach(FatigueLevel.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
                 }
+                .accessibilityIdentifier("journal.fatigue")
                 Picker("통증·불편 확인", selection: fields.entry.bodySignal) {
                     Text("기록 안 함").tag(nil as BodySignal?)
                     ForEach(BodySignal.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
@@ -197,6 +198,7 @@ struct JournalEditor: View {
             .multilineTextAlignment(.center)
             .frame(minWidth: 44, maxWidth: 60, minHeight: 44)
             .accessibilityLabel(label)
+            .accessibilityIdentifier("journal." + key)
     }
 
     private var attachmentSection: some View {

@@ -53,7 +53,8 @@ test_args=(-configuration Debug -destination "platform=iOS Simulator,id=$simulat
   -parallel-testing-enabled NO -resultBundlePath "$result_path")
 ui_tests=BodyNoteUITests/WorkoutJournalUITests
 if [[ "$device_family" == iPad ]]; then
-  test_args+=("-only-testing:$ui_tests/testPhotoPickerAttachesAnImageToJournal"
+  test_args+=("-only-testing:$ui_tests/testSleepAndFatigueSurviveRelaunchAndAppearInJournal"
+              "-only-testing:$ui_tests/testPhotoPickerAttachesAnImageToJournal"
               "-only-testing:$ui_tests/testIPadDrawingSurvivesRelaunchAndAttachesToJournal"
               "-only-testing:$ui_tests/testIPadHockeyBoardsKeepInkInTheExportedQuarterCourt")
 else

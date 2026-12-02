@@ -31,6 +31,61 @@ final class WorkoutJournalUITests: XCTestCase {
     }
 
     @MainActor
+    func testSleepAndFatigueSurviveRelaunchAndAppearInJournal() {
+        let app = launchSession()
+        let record = app.buttons["workout.record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 10))
+        record.tap()
+        let rest = app.segmentedControls.buttons["휴식"]
+        XCTAssertTrue(rest.waitForExistence(timeout: 8))
+        rest.tap()
+        let hours = app.textFields["journal.sleepHours"]
+        let minutes = app.textFields["journal.sleepRemainder"]
+        let fatigue = app.buttons["journal.fatigue"]
+        reveal(hours, in: app, swipingUp: true)
+        hours.tap()
+        hours.typeText("7")
+        minutes.tap()
+        minutes.typeText("30")
+        reveal(fatigue, in: app, swipingUp: true)
+        fatigue.tap()
+        let higher = app.buttons["평소보다 높음"]
+        XCTAssertTrue(higher.waitForExistence(timeout: 5))
+        higher.tap()
+        app.navigationBars["오늘의 기록"].buttons["닫기"].tap()
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(weekSummary(days: 0, sets: 0, in: app).waitForExistence(timeout: 10))
+        record.tap()
+        reveal(hours, in: app, swipingUp: true)
+        assertValue("7", in: hours)
+        assertValue("30", in: minutes)
+        let selectedFatigue = NSPredicate(format: "label CONTAINS %@ OR value == %@", "평소보다 높음", "평소보다 높음")
+        XCTAssertTrue(selectedFatigue.evaluate(with: fatigue))
+        attachPreview(app, named: "sleep-fatigue-editor")
+
+        let confirm = app.buttons["workout.confirm"]
+        reveal(confirm, in: app, swipingUp: true)
+        confirm.tap()
+        openJournalEntry("휴식 기록", in: app)
+        for value in ["7시간 30분", "평소보다 높음"] {
+            let text = app.descendants(matching: .any).matching(
+                NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", value, value)
+            ).firstMatch
+            XCTAssertTrue(text.waitForExistence(timeout: 5), value)
+        }
+        attachPreview(app, named: "sleep-fatigue-journal")
+    }
+
+    @MainActor
+    private func attachPreview(_ app: XCUIApplication, named name: String) {
+        let attachment = XCTAttachment(data: app.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
     func testDraftSurvivesExerciseGuideAndRelaunchBeforeCountingAsOneWorkout() {
         let app = launchSession()
         let record = app.buttons["workout.record"]
