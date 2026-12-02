@@ -581,7 +581,8 @@ final class WorkoutJournalUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [selectionReady], timeout: 8), .completed)
         tapPhotoPickerItem(add, in: app)
         let thumbnail = app.buttons["journal.attachment.thumbnail.photo"].firstMatch
-        XCTAssertTrue(thumbnail.waitForExistence(timeout: 15))
+        // The attachment rows are created lazily below the photo picker button.
+        reveal(thumbnail, in: app, swipingUp: true)
         app.terminate()
         app.launch()
         XCTAssertTrue(record.waitForExistence(timeout: 10))
