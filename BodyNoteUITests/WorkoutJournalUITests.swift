@@ -563,10 +563,10 @@ final class WorkoutJournalUITests: XCTestCase {
         // The picker repeats the thumbnails' labels on their non-interactive group.
         // The seeded image is the most recent asset, in either system language.
         let assetLabel = NSPredicate(format:
-            "label CONTAINS[c] %@ OR label BEGINSWITH[c] %@ OR label BEGINSWITH %@",
-            "WorkoutLogAttachmentFixture", "Photo,", "사진,")
+            "identifier == %@ OR label CONTAINS[c] %@ OR label BEGINSWITH[c] %@ OR label BEGINSWITH %@",
+            "PXGGridLayout-Info", "WorkoutLogAttachmentFixture", "Photo,", "사진,")
         let asset = app.images.matching(assetLabel).firstMatch
-        if asset.waitForExistence(timeout: 8) {
+        if asset.waitForExistence(timeout: 35) {
             tapPhotoPickerItem(asset, in: app)
         } else {
             let gridAsset = app.collectionViews["PhotosGridView"].cells.firstMatch

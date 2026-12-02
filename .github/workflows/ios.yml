@@ -22,6 +22,7 @@ jobs:
         if: matrix.family == 'iPhone'
         run: swift test --package-path BodyNoteCore
       - name: Build and test on the ${{ matrix.family }} simulator
+        id: simulator
         run: bash Scripts/test-ios-beta.sh
         env:
           WORKOUT_SIM_FAMILY: ${{ matrix.family }}
@@ -36,6 +37,8 @@ jobs:
           compression-level: 0
           retention-days: 14
       - name: Export sleep and fatigue screenshots
+        id: screenshots
+        if: ${{ !cancelled() && (steps.simulator.outcome == 'success' || steps.simulator.outcome == 'failure') }}
         env:
           RESULT: ${{ runner.temp }}/WorkoutLog.xcresult
           PREVIEW: ${{ runner.temp }}/preview
@@ -58,6 +61,7 @@ jobs:
                   sys.exit(f"Expected PNG screenshot for {stem}")
           PY
       - name: Publish simulator screenshots
+        if: ${{ !cancelled() && steps.screenshots.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: WorkoutLog-${{ matrix.family }}-preview
