@@ -12,6 +12,68 @@ final class NotebookTests: XCTestCase {
         JournalEntry(exercises: [Exercise(name: name, sets: [TrainingSet(amount: 8, weightKg: 20)])])
     }
 
+    func testSleepAndFatigueRoundTripFromDraftToHistory() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let file = NotebookFile(url: url)
+        var book = Notebook()
+        var draft = WorkoutDraft(workout())
+        draft.numbers = ["sleepHours": "7", "sleepRemainder": "05"]
+        draft.entry.fatigue = .higher
+        book.keepDraft(draft)
+        try file.save(book)
+        book = try file.load()
+        XCTAssertEqual(book.xp, 0)
+        XCTAssertEqual(book.drafts.first, draft)
+        try book.confirm(try XCTUnwrap(book.drafts.first).resolvedEntry())
+        try file.save(book)
+        let recorded = try XCTUnwrap(file.load().entries.first)
+        XCTAssertEqual(recorded.sleepMinutes, 425)
+        XCTAssertEqual(recorded.fatigue, .higher)
+        XCTAssertNil(recorded.draftForToday().sleepMinutes)
+        XCTAssertNil(recorded.draftForToday().fatigue)
+        var edit = WorkoutDraft(recorded)
+        edit.numbers = ["sleepHours": "", "sleepRemainder": ""]
+        edit.entry.fatigue = nil
+        try book.confirm(edit.resolvedEntry())
+        XCTAssertNil(book.entries.first?.sleepMinutes)
+        XCTAssertNil(book.entries.first?.fatigue)
+        XCTAssertEqual(book.entries.count, 1)
+        XCTAssertEqual(book.xp, 10)
+    }
+
+    func testV7ProfileIsRemovedOnSaveWhileJournalAndDraftSurvive() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let file = NotebookFile(url: url)
+        var original = Notebook()
+        try original.confirm(workout())
+        original.keepDraft(WorkoutDraft(workout("스쿼트")))
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(original)) as? [String: Any])
+        old["profileGender"] = "woman"
+        try JSONSerialization.data(withJSONObject: ["version": 7, "notebook": old]).write(to: url)
+        let loaded = try file.load()
+        XCTAssertEqual(loaded, original)
+        try file.save(loaded)
+        let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let notebook = try XCTUnwrap(envelope["notebook"] as? [String: Any])
+        XCTAssertNil(notebook["profileGender"])
+        XCTAssertEqual(try file.load(), original)
+    }
+
+    func testRestDayDistinguishesMissingSleepFromZeroAndValidatesDuration() throws {
+        var draft = WorkoutDraft(JournalEntry(kind: .rest))
+        XCTAssertNil(try draft.resolvedEntry().sleepMinutes)
+        for (hours, minutes, total) in [("", "0", 0), ("", "45", 45), ("24", "", 1440)] {
+            draft.numbers = ["sleepHours": hours, "sleepRemainder": minutes]
+            XCTAssertEqual(try draft.resolvedEntry().sleepMinutes, total)
+        }
+        for (hours, minutes) in [("24", "1"), ("", "60"), ("-1", ""), ("7.5", ""), ("", "abc")] {
+            draft.numbers = ["sleepHours": hours, "sleepRemainder": minutes]
+            XCTAssertThrowsError(try draft.resolvedEntry())
+        }
+    }
+
     func testDifferentRepsAndWeightsSurviveSavingAndCopyingOneExercise() throws {
         let file = NotebookFile(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         defer { try? FileManager.default.removeItem(at: file.url) }

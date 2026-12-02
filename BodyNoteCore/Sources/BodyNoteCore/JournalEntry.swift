@@ -119,6 +119,18 @@ public struct Exercise: Identifiable, Codable, Equatable {
     }
 }
 
+public enum FatigueLevel: String, Codable, CaseIterable {
+    case lower, usual, higher
+
+    public var title: String {
+        switch self {
+        case .lower: return "평소보다 낮음"
+        case .usual: return "평소와 비슷함"
+        case .higher: return "평소보다 높음"
+        }
+    }
+}
+
 public struct JournalEntry: Identifiable, Codable, Equatable {
     public let id: UUID
     public internal(set) var recordedAt: Date
@@ -132,6 +144,8 @@ public struct JournalEntry: Identifiable, Codable, Equatable {
     public var after = ""
     public var effort = ""
     public var bodySignal: BodySignal?
+    public var sleepMinutes: Int?
+    public var fatigue: FatigueLevel?
     public var note = ""
     public var followUp = ""
     private var savedAttachments: [JournalAttachment]?

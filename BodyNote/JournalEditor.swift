@@ -113,6 +113,18 @@ struct JournalEditor: View {
                 }
             }
             Section("오늘의 몸 상태") {
+                LabeledContent("지난밤 수면") {
+                    HStack(spacing: 4) {
+                        sleepField("sleepHours", label: "수면 시간", value: entry.sleepMinutes.map { $0 / 60 })
+                        Text("시간")
+                        sleepField("sleepRemainder", label: "수면 분", value: entry.sleepMinutes.map { $0 % 60 })
+                        Text("분")
+                    }
+                }
+                Picker("평소 대비 피로도", selection: fields.entry.fatigue) {
+                    Text("기록 안 함").tag(nil as FatigueLevel?)
+                    ForEach(FatigueLevel.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                }
                 Picker("통증·불편 확인", selection: fields.entry.bodySignal) {
                     Text("기록 안 함").tag(nil as BodySignal?)
                     ForEach(BodySignal.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
@@ -176,6 +188,15 @@ struct JournalEditor: View {
             }
         }
         .saveError($error)
+    }
+
+    private func sleepField(_ key: String, label: String, value: Int?) -> some View {
+        TextField("—", text: Binding(get: { draft.numbers[key] ?? value.map(String.init) ?? "" },
+                                    set: { fields.numbers.wrappedValue[key] = $0 }))
+            .keyboardType(.numberPad)
+            .multilineTextAlignment(.center)
+            .frame(minWidth: 44, maxWidth: 60, minHeight: 44)
+            .accessibilityLabel(label)
     }
 
     private var attachmentSection: some View {

@@ -68,7 +68,7 @@ struct RoutineEditor: View {
         case .journal(let journal):
             var routine = WorkoutDraft(JournalEntry(kind: journal.entry.kind, exercises: journal.entry.exercises),
                                        purpose: .routine, name: journal.entry.title, parentID: journal.id)
-            routine.numbers = journal.numbers
+            routine.numbers = journal.numbers.filter { $0.key != "sleepHours" && $0.key != "sleepRemainder" }
             fresh = routine
         }
         return store.book.drafts.first {

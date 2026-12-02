@@ -105,8 +105,13 @@ struct EntryDetail: View {
                         NavigationLink("이 운동의 기록 카드") { ExerciseHistory(name: exercise.name) }
                     } header: { Text(exercise.name) }
                 }
-                if entry.bodySignal != nil || ![entry.before, entry.after, entry.effort, entry.note].allSatisfy(\.isEmpty) {
+                if entry.sleepMinutes != nil || entry.fatigue != nil || entry.bodySignal != nil
+                    || ![entry.before, entry.after, entry.effort, entry.note].allSatisfy(\.isEmpty) {
                     Section("그날의 기록") {
+                        if let minutes = entry.sleepMinutes {
+                            LabeledContent("지난밤 수면", value: "\(minutes / 60)시간 \(minutes % 60)분")
+                        }
+                        if let fatigue = entry.fatigue { LabeledContent("평소 대비 피로도", value: fatigue.title) }
                         if let signal = entry.bodySignal { LabeledContent("통증·불편 확인", value: signal.title) }
                         if !entry.before.isEmpty { LabeledContent("시작 전", value: entry.before) }
                         if !entry.after.isEmpty { LabeledContent("운동 후", value: entry.after) }

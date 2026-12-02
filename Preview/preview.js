@@ -3,6 +3,7 @@
 const $ = (selector) => document.querySelector(selector);
 const key = "body-note-demo.v1";
 const kinds = { training: "훈련", rehab: "재활", rest: "휴식" };
+const fatigueLevels = { lower: "평소보다 낮음", usual: "평소와 비슷함", higher: "평소보다 높음" };
 const amountLabels = { "회": "횟수 (회)", "초": "시간 (초)", "분": "시간 (분)", "m": "거리 (m)" };
 const sides = ["구분 없음", "왼쪽", "오른쪽", "양쪽"];
 const rowsWithDefaultUnit = new WeakSet();
@@ -67,6 +68,7 @@ let storedJSON = null;
 function readBook(raw) {
   if (raw === null) return emptyBook();
   const saved = JSON.parse(raw);
+  delete saved.profileGender;
   if (!Array.isArray(saved.entries) || !Array.isArray(saved.goals) || !saved.pins) throw Error("일지 파일을 읽을 수 없어요.");
   if (saved.athlete) saved.athlete = athlete(saved);
   const fallback = athlete(saved);
@@ -435,6 +437,38 @@ function signalPicker(signal) {
     + Object.entries(bodySignals).map(([key,label])=>'<option value="'+key+'"'+(signal===key?' selected':'')+'>'+label+'</option>').join("")
     + '</select></label><div id="body-guidance" aria-live="polite">'+(signalGuidance(signal) ? muted(signalGuidance(signal)) : "")+'</div>';
 }
+function sleepParts(entry) {
+  const total = entry.sleepMinutes;
+  return [
+    entry.sleepHours ?? (total == null ? "" : String(Math.floor(total / 60))),
+    entry.sleepRemainder ?? (total == null ? "" : String(total % 60))
+  ];
+}
+
+function conditionFields(entry) {
+  const [hours, minutes] = sleepParts(entry);
+  return '<fieldset class="sleep-input"><legend>지난밤 수면 (선택)</legend><div>'
+    + field("시간", "sleepHours", hours, 'inputmode="numeric"')
+    + field("분", "sleepRemainder", minutes, 'inputmode="numeric"') + '</div></fieldset>'
+    + '<label class="field">평소 대비 피로도<select data-field="fatigue"><option value="">기록 안 함</option>'
+    + Object.entries(fatigueLevels).map(([value, label]) =>
+      `<option value="${value}" ${entry.fatigue === value ? "selected" : ""}>${label}</option>`).join("")
+    + '</select></label>';
+}
+
+function resolveCondition(entry) {
+  const [hours, minutes] = sleepParts(entry);
+  const total = Number(hours) * 60 + Number(minutes);
+  if (!/^\d*$/.test(hours) || !/^\d*$/.test(minutes) || Number(minutes) > 59 || total > 1440) {
+    throw Error("수면 시간은 총 0~24시간, 분은 0~59의 정수로 입력해 주세요.");
+  }
+  if (hours === "" && minutes === "") delete entry.sleepMinutes;
+  else entry.sleepMinutes = total;
+  delete entry.sleepHours;
+  delete entry.sleepRemainder;
+  if (!entry.fatigue) delete entry.fatigue;
+}
+
 function editorView() {
   const editing = page().editing;
   const a = recordAppearance(draft);
@@ -446,7 +480,7 @@ function editorView() {
         `<option value="${key}" ${a.sport === key ? "selected" : ""}>${label}</option>`).join("")}</select></label></div>`)
     + (draft.kind === "rest" ? "" : draft.exercises.map(editMovement).join("") + button("＋ 운동 추가", "ex-add", "secondary wide")
        + button("루틴만 저장", "routine-from-draft", "secondary wide"))
-    + "<h3>오늘의 몸 상태</h3>" + signalPicker(draft.bodySignal) + field("시작 전 느낌 (선택)", "before", draft.before)
+    + "<h3>오늘의 몸 상태</h3>" + conditionFields(draft) + signalPicker(draft.bodySignal) + field("시작 전 느낌 (선택)", "before", draft.before)
     + (draft.kind === "rest" ? "" : field("운동 후 느낌 (선택)", "after", draft.after)
        + choice("체감 난이도", "effort", draft.effort, ["", "가벼움", "보통", "힘듦"]))
     + field("일지 메모 (선택)", "note", draft.note)
@@ -470,7 +504,8 @@ function detailView() {
     muted(dayLabel(e.day) + " · 휴식")) + (oldSport ? muted("이전 기록 종목 · " + oldSport) : "")
     + e.exercises.map((ex) => `<div class="card"><strong>${esc(ex.name)}</strong>${summaries(ex)}${recordedExerciseInfo(ex)}
       ${button("이 운동의 기록 카드", "exercise", "quiet", `data-name="${esc(ex.name)}"`)}</div>`).join("")
-    + [["통증·불편 확인",bodySignals[e.bodySignal]],["시작 전",e.before],["운동 후",e.after],["체감 난이도",e.effort],["메모",e.note]].filter(([,v]) => v)
+    + [["지난밤 수면",e.sleepMinutes == null ? "" : `${Math.floor(e.sleepMinutes / 60)}시간 ${e.sleepMinutes % 60}분`],
+       ["평소 대비 피로도",fatigueLevels[e.fatigue]],["통증·불편 확인",bodySignals[e.bodySignal]],["시작 전",e.before],["운동 후",e.after],["체감 난이도",e.effort],["메모",e.note]].filter(([,v]) => v)
       .map(([k,v]) => muted(`${k} · ${v}`)).join("")
     + attachmentSection(e, false)
     + (e.day < dayKey() ? "<h3>다음 날 몸 상태</h3>" + (e.followUp ? muted(e.followUp) : "") +
@@ -560,6 +595,8 @@ function confirmEntry() {
   if (attachmentJobs.has(draft.id)) { notify("첨부를 저장한 뒤 확정해 주세요."); return; }
   const next = structuredClone(book);
   const entry = structuredClone(draft);
+  try { resolveCondition(entry); }
+  catch (error) { notify(error.message); return; }
   const old = next.entries.findIndex((e) => e.id === entry.id);
   const previous = next.entries[old];
   if (entry.kind === "rest") {

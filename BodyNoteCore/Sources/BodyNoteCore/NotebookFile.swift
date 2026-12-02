@@ -7,7 +7,7 @@ public final class NotebookFile {
     private var savedMediaFiles: Set<String>?
 
     private struct Document: Codable {
-        static let currentVersion = 6
+        static let currentVersion = 8
         let version: Int
         let notebook: Notebook
 

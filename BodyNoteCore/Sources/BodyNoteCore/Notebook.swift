@@ -3,7 +3,7 @@ import Foundation
 public enum NotebookError: LocalizedError {
     case missingExercise, invalidSet, invalidAmount, missingEntry, tooEarlyForFollowUp
     case invalidGoal, reflectionLocked, unsupportedFile
-    case invalidRest, archivedDrill, invalidSkillTarget, skillSourceChanged
+    case invalidRest, invalidSleep, archivedDrill, invalidSkillTarget, skillSourceChanged
     case missingRoutineName, missingRoutine, restRoutine
 
     public var errorDescription: String? {
@@ -17,6 +17,7 @@ public enum NotebookError: LocalizedError {
         case .reflectionLocked: return "재활·훈련을 6일 기록한 뒤 한 줄 회고를 작성해 주세요."
         case .unsupportedFile: return "이 파일을 열려면 운동일지를 최신 버전으로 업데이트해 주세요."
         case .invalidRest: return "세트 간 휴식은 0초 이상의 정수로 입력해 주세요."
+        case .invalidSleep: return "수면 시간은 총 0~24시간, 분은 0~59의 정수로 입력해 주세요."
         case .archivedDrill: return "이전 종목의 상세 수치는 원래 일지에서 확인할 수 있어요. 새 훈련은 세트로 기록해 주세요."
         case .invalidSkillTarget: return "이 기록의 단위와 범위에 맞는 목표를 입력해 주세요."
         case .skillSourceChanged: return "원래 운동 기록이 바뀌었어요. 기록판에서 현재 동작과 조건을 다시 선택해 주세요."
@@ -176,6 +177,7 @@ public struct Notebook: Codable, Equatable {
     public mutating func confirm(_ draft: JournalEntry, at now: Date = .now,
                                  timeZone: TimeZone = .current) throws {
         var entry = draft
+        if let minutes = entry.sleepMinutes, !(0...1440).contains(minutes) { throw NotebookError.invalidSleep }
         let existingIndex = entries.firstIndex { $0.id == entry.id }
         let original = existingIndex.map { entries[$0] }
         if entry.kind == .rest {

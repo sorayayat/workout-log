@@ -60,6 +60,18 @@ public struct WorkoutDraft: Codable, Identifiable, Equatable {
 
     public func resolvedEntry() throws -> JournalEntry {
         var result = entry
+        let hours = numbers["sleepHours"] ?? entry.sleepMinutes.map { String($0 / 60) } ?? ""
+        let minutes = numbers["sleepRemainder"] ?? entry.sleepMinutes.map { String($0 % 60) } ?? ""
+        if hours.isEmpty && minutes.isEmpty {
+            result.sleepMinutes = nil
+        } else {
+            let digits = "0123456789"
+            guard hours.allSatisfy(digits.contains), minutes.allSatisfy(digits.contains),
+                  let h = Int(hours.isEmpty ? "0" : hours), (0...24).contains(h),
+                  let m = Int(minutes.isEmpty ? "0" : minutes), (0..<60).contains(m),
+                  h * 60 + m <= 1440 else { throw NotebookError.invalidSleep }
+            result.sleepMinutes = h * 60 + m
+        }
         guard result.kind != .rest else { return result }
         for e in result.exercises.indices where result.exercises[e].drill == nil {
             var exercise = result.exercises[e]

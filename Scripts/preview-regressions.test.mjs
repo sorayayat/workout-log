@@ -19,6 +19,47 @@ async function loadExamples(app) {
   return (await app.stored()).entries;
 }
 
+test("휴식 일지의 수면·피로도는 초안에서 복원되고 확정·수정·가져오기를 구분한다", () => withPreview(async ({app}) => {
+  const hours = '[data-field="sleepHours"]', minutes = '[data-field="sleepRemainder"]', fatigue = '[data-field="fatigue"]';
+  await app.action("new");
+  await app.click(action("kind","value","rest"));
+  await app.input(hours,"7");
+  await app.input(minutes,"65");
+  await app.input(fatigue,"higher");
+  await app.action("confirm");
+  await afterWrites(app);
+  assert.equal((await app.stored()).entries.length,0);
+  await app.reload();
+  assert.equal(await app.value(minutes),"65");
+  assert.equal(await app.value(fatigue),"higher");
+  await app.input(minutes,"05");
+  await app.action("confirm");
+  await afterWrites(app);
+  const [entry] = (await app.stored()).entries;
+  assert.equal(entry.sleepMinutes,425);
+  assert.equal(entry.fatigue,"higher");
+  await app.tab("journal");
+  await app.click(action("detail","id",entry.id));
+  await waitForHeading(app,"휴식 기록");
+  assert.match(await screenText(app),/7시간 5분/);
+  assert.match(await screenText(app),/평소보다 높음/);
+  await app.action("copy");
+  await afterWrites(app);
+  assert.equal(await app.value(hours),"");
+  assert.equal(await app.value(fatigue),"");
+  await app.action("back");
+  await app.action("edit");
+  await app.input(hours,"0");
+  await app.input(minutes,"");
+  await app.input(fatigue,"");
+  await app.action("confirm");
+  await afterWrites(app);
+  const entries = (await app.stored()).entries;
+  assert.equal(entries.length,1);
+  assert.equal(entries[0].sleepMinutes,0);
+  assert.equal(entries[0].fatigue,undefined);
+}));
+
 test("세트 간 휴식이 숨겨지면 운동 기록과 루틴을 저장할 수 있다", async t => {
   for (const isRoutine of [false, true]) {
     await t.test(isRoutine ? "루틴의 단위를 초로 바꿀 때" : "일지의 마지막 한 세트만 남길 때",
