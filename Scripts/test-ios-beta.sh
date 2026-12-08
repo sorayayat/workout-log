@@ -61,6 +61,7 @@ if [[ "${WORKOUT_EXTENDED_DRAFT_IDLE:-false}" == true ]]; then
   fi
 elif [[ "$device_family" == iPad ]]; then
   test_args+=("-only-testing:$ui_tests/testPhotoPickerAttachesAnImageToJournal"
+              "-only-testing:$ui_tests/testRankingIsAccessibleWithoutSigningInToTheJournal"
               "-only-testing:$ui_tests/testIPadDrawingSurvivesRelaunchAndAttachesToJournal"
               "-only-testing:$ui_tests/testIPadHockeyBoardsKeepInkInTheExportedQuarterCourt")
 else

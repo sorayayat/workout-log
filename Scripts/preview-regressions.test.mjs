@@ -12,6 +12,17 @@ const screenText = app => app.evaluate("document.querySelector('#screen').innerT
 // Input and click handlers queue their writes under this Web Lock before rendering.
 const afterWrites = app => app.evaluate("navigator.locks.request('workout-log-preview', () => true)");
 
+test("랭킹에서 개인·팀과 집계 기간을 선택하고 새로고침해도 선택이 유지된다", () => withPreview(async ({app}) => {
+  await app.tab("ranking");
+  assert.match(await screenText(app), /민지/);
+  await app.click(action("ranking-scope","value","teams"));
+  await app.click(action("ranking-period","value","month"));
+  await afterWrites(app);
+  await app.reload();
+  assert.match(await screenText(app), /서울 러너스/);
+  assert.match(await screenText(app), /402 XP/);
+}));
+
 test("마지막 입력 후 3초에만 일지 초안을 저장하고 확정 기록은 그대로 둔다", () => withPreview(async ({app}) => {
   await app.action("new");
   const savedName = async () => (await app.stored())?.drafts?.[0]?.entry.exercises[0].name;

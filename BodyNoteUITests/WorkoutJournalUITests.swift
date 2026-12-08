@@ -31,6 +31,17 @@ final class WorkoutJournalUITests: XCTestCase {
     }
 
     @MainActor
+    func testRankingIsAccessibleWithoutSigningInToTheJournal() {
+        let app = launchSession()
+        let ranking = app.buttons["랭킹"]
+        XCTAssertTrue(ranking.waitForExistence(timeout: 10))
+        ranking.tap()
+        XCTAssertTrue(app.navigationBars["랭킹"].waitForExistence(timeout: 5))
+        app.buttons["오늘"].tap()
+        XCTAssertTrue(app.buttons["workout.record"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testDraftSurvivesExerciseGuideAndRelaunchBeforeCountingAsOneWorkout() {
         let app = launchSession()
         let record = app.buttons["workout.record"]

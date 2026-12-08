@@ -87,6 +87,7 @@ private struct JournalReceiptView: View {
 
 private struct HomeNavigation: View {
     @State private var tab = HomeTab.today
+    @SceneStorage("ranking.pendingInvitation") private var inviteInput = ""
 
     var body: some View {
         GeometryReader { window in
@@ -106,6 +107,7 @@ private struct HomeNavigation: View {
                     TabView(selection: $tab) {
                         NavigationStack { TodayView() }.tag(HomeTab.today).toolbar(.hidden, for: .tabBar)
                         NavigationStack { JournalView() }.tag(HomeTab.journal).toolbar(.hidden, for: .tabBar)
+                        NavigationStack { RankingView(inviteInput: $inviteInput) }.tag(HomeTab.ranking).toolbar(.hidden, for: .tabBar)
                         NavigationStack { CoachView() }.tag(HomeTab.coach).toolbar(.hidden, for: .tabBar)
                     }
                     if !sidebar {
@@ -115,6 +117,11 @@ private struct HomeNavigation: View {
                     }
                 }
             }
+        }
+        .onOpenURL { url in
+            guard let code = RankingView.invitationCode(url) else { return }
+            inviteInput = code
+            tab = .ranking
         }
     }
 
@@ -146,12 +153,13 @@ private struct HomeNavigation: View {
 }
 
 private enum HomeTab: String, CaseIterable {
-    case today = "오늘", journal = "일지", coach = "코치"
+    case today = "오늘", journal = "일지", ranking = "랭킹", coach = "코치"
 
     var symbol: String {
         switch self {
         case .today: return "calendar"
         case .journal: return "list.bullet.rectangle"
+        case .ranking: return "trophy"
         case .coach: return "bubble.left.and.bubble.right"
         }
     }

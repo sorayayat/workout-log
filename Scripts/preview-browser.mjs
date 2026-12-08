@@ -85,7 +85,7 @@ async function connect(address, sockets, exceptions) {
     await evaluate("{const el="+find(selector)+";el.value="+JSON.stringify(value)+";for(const type of ['input','change']) el.dispatchEvent(new Event(type,{bubbles:true}));}");
   };
   const tab = async id=>{
-    const title={today:"오늘",journal:"일지",coach:"코치"}[id];
+    const title={today:"오늘",journal:"일지",ranking:"랭킹",coach:"코치"}[id];
     await click('[data-tab="'+id+'"]');
     await until("opened "+title,()=>evaluate(
       find('[data-tab="'+id+'"][aria-current="page"]')+'!==null && document.querySelector("#screen h2")?.textContent.trim()==='+JSON.stringify(title)));

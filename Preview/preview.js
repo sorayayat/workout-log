@@ -509,8 +509,21 @@ function goalView() {
     + "<h3>목표를 채운 기록</h3>" + rows(contributing(g));
 }
 
+function rankingPreview() {
+  const scope = page().scope ?? "friends", period = page().period ?? "week";
+  const samples = scope === "friends"
+    ? [["민지",recordPortrait({animal:"rabbit",sport:"running"}),[32,127,430]],["지수",recordPortrait({animal:"dog",sport:"basic"}),[38,91,374]]]
+    : [["서울 러너스","🌲",[35,109,402]],["블루웨이브","🌊",[30,114,376]]];
+  const column = {day:0,week:1,month:2}[period];
+  const standings = samples.sort((a,b)=>b[2][column]-a[2][column]);
+  return heading("랭킹") + muted("예시 기록 · 실제 로그인과 초대는 iPhone·iPad 앱에서 이용해요.")
+    + segments([["friends","개인전"],["teams","팀전"]],scope,"ranking-scope")
+    + segments([["day","오늘"],["week","이번 주"],["month","이번 달"]],period,"ranking-period")
+    + standings.map(([name,portrait,points],index)=>`<div class="row"><strong>${index+1}위</strong>${portrait}<span class="row-text">${name}</span><b>${points[column]} XP</b></div>`).join("");
+}
+
 function render(navigate = false, companion) {
-  const views = { today: trainingHome, coach: () => coachView(companion),
+  const views = { today: trainingHome, ranking: rankingPreview, coach: () => coachView(companion),
     "tracking-day": () => backButton()+heading(dayLabel(page().date))+rows(latest().filter(e=>e.day===page().date)), profile: profileView, news: newsView,
     "sport-help": () => backButton()+heading("훈련 스킨")+muted("새 일지에 입힐 스킨을 고르세요. 훈련을 확정하면 그날의 선수와 스킨이 일지와 훈련장에 보여요."), journal: journalView, adventure: adventureView, detail: detailView,
     exercise: exerciseView, editor: editorView, library: libraryView, "catalog-info": catalogDetailView,
@@ -688,6 +701,8 @@ listenToWrites(document,"click", (event, submission) => {
   if (!flushWorkspace()) return;
   const entry = book.entries.find((e) => e.id === id);
   switch (action) {
+  case "ranking-scope": page().scope = value; saveRoute(true); render(); break;
+  case "ranking-period": page().period = value; saveRoute(true); render(); break;
   case "back": back(); break;
   case "new": {
     const latest = book.drafts?.find(d=>d.view==="editor");

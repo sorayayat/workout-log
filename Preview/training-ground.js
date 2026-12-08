@@ -115,6 +115,7 @@ function canvasIcon(name) { return `<canvas data-icon="${name}" aria-hidden="tru
 
 function paintIcons() {
   const paths = {
+    ranking: "M7 3 H17 V9 Q17 15 12 15 Q7 15 7 9 Z M7 5 H3 Q3 12 8 12 M17 5 H21 Q21 12 16 12 M12 15 V20 M8 21 H16",
     bell: "M4 16.5 Q6.5 15.5 6.5 12 V10 A5.5 5.5 0 0 1 17.5 10 V12 Q17.5 15.5 20 16.5 V18 H4 Z M10 20 Q12 23 14 20",
     person: "M16.5 7 A4.5 4.5 0 1 1 7.5 7 A4.5 4.5 0 1 1 16.5 7 M3.5 21 Q3.5 14 9.5 14 H14.5 Q20.5 14 20.5 21 Z",
     calendar: "M4 6 H20 V20 H4 Z M8 3 V8 M16 3 V8 M4 10 H20 M8 14 H9 M13 14 H14 M10 17 H11",
