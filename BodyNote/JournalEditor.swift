@@ -95,6 +95,7 @@ struct JournalEditor: View {
                             })) {
                                 ForEach(TrainingSport.available, id: \.self) { skin in Text(skin.title).tag(skin) }
                             }
+                            .accessibilityIdentifier("journal.entry.skin")
                         }
                     }
                 }
@@ -128,6 +129,7 @@ struct JournalEditor: View {
                     }
                 }
                 TextField("일지 메모 (선택)", text: fields.entry.note, axis: .vertical)
+                    .accessibilityIdentifier("journal.entry.note")
             }
             attachmentSection
             Section {
@@ -388,6 +390,16 @@ private struct ExerciseEditor: View {
 
     @ViewBuilder private var setFields: some View {
         let showSides = enteringSides || kind == .rehab || exercise.sets.contains { $0.side != .unspecified }
+        let showsWeight = !exercise.isFieldHockeyActivity
+        let inferredType = exercise.inferredActivity == .fieldHockey ? "필드하키" : "일반 운동"
+        Picker("동작 유형", selection: $exercise.activityOverride) {
+            Text("자동 · \(inferredType)").tag(nil as ExerciseActivity?)
+            ForEach(ExerciseActivity.allCases, id: \.self) { activity in
+                Text(activity.title).tag(Optional(activity))
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("journal.exercise.activity")
         TextField("도구 · 밴드 색 (선택)", text: $exercise.equipment)
         Picker("기록 단위", selection: Binding(get: { exercise.unit }, set: { unit in
             exercise.keepCatalogUnit(in: &numbers)
@@ -401,7 +413,7 @@ private struct ExerciseEditor: View {
         Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
             GridRow {
                 Text("세트")
-                Text("무게 (kg)")
+                if showsWeight { Text("무게 (kg)") }
                 Text(amountLabel)
             }
             .font(.caption.bold()).foregroundStyle(.secondary)
@@ -409,13 +421,15 @@ private struct ExerciseEditor: View {
                 let number = (exercise.sets.firstIndex { $0.id == set.id } ?? 0) + 1
                 GridRow {
                     Text("\(number)세트").font(.subheadline.weight(.semibold))
-                    TextField("선택", text: Binding(get: {
-                        numbers["weight-\(set.id)"] ?? set.weightKg.map { $0.formatted(.number.grouping(.never)) } ?? ""
-                    }, set: { text in
-                        numbers["weight-\(set.id)"] = text
-                    }))
+                    if showsWeight {
+                        TextField("선택", text: Binding(get: {
+                            numbers["weight-\(set.id)"] ?? set.weightKg.map { $0.formatted(.number.grouping(.never)) } ?? ""
+                        }, set: { text in
+                            numbers["weight-\(set.id)"] = text
+                        }))
                         .keyboardType(.decimalPad)
                         .accessibilityLabel("\(number)세트 무게 (kg)")
+                    }
                     TextField("입력", text: Binding(get: { numbers["amount-\(set.id)"] ?? String(set.amount) },
                                                   set: { numbers["amount-\(set.id)"] = $0 }))
                         .keyboardType(.numberPad)
@@ -448,9 +462,11 @@ private struct ExerciseEditor: View {
         Button {
             exercise.keepCatalogUnit(in: &numbers)
             let last = exercise.sets.last
-            let added = last?.copied() ?? TrainingSet()
+            var added = last?.copied() ?? TrainingSet()
+            if !showsWeight { added.weightKg = nil }
             if let last {
-                for prefix in ["amount-", "weight-"] { numbers[prefix + added.id.uuidString] = numbers[prefix + last.id.uuidString] }
+                numbers["amount-\(added.id)"] = numbers["amount-\(last.id)"]
+                if showsWeight { numbers["weight-\(added.id)"] = numbers["weight-\(last.id)"] }
             }
             exercise.sets.append(added)
         } label: {

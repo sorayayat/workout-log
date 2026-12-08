@@ -7,7 +7,7 @@ const vm = require("node:vm");
 const dayKey = date => [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"),
   String(date.getDate()).padStart(2,"0")].join("-");
 const app = vm.createContext({structuredClone, dayKey, Date});
-for (const file of ["tracking-coach.js","workspace.js"]) {
+for (const file of ["exercise-catalog-data.js","exercise-library.js","exercise-activity.js","tracking-coach.js","workspace.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,"..",file),"utf8"),app);
 }
 const today = new Date(2025,10,4,12);

@@ -1,4 +1,5 @@
 {
+  "fieldHockeyActivityNames": ["슈팅","슛","드리블","패스","푸시 패스","리시브","퍼스트 터치","드래그 플릭","리버스 히트","히트","슬랩 히트","플랫 히트","숏 코너","쇼트 코너","페널티 코너","페널티 스트로크","스쿱","플릭","탭인","서클 진입","서클 슈팅","shooting","dribbling","push pass","receiving","drag flick","reverse hit","slap hit","short corner","penalty corner","penalty stroke","circle entry"],
   "regions": ["하체","무릎","코어","엉덩이","발목","상체","등","어깨","가슴"],
   "items": [
     {

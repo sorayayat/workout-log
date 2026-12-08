@@ -91,6 +91,86 @@ final class WorkoutJournalUITests: XCTestCase {
     }
 
     @MainActor
+    func testScoredGoalCelebratesOnceWithTheRecordedAthlete() {
+        let app = launchSession()
+        let goal = app.descendants(matching: .any)["journal.goalCelebration"].firstMatch
+        let record = app.buttons["workout.record"]
+        let activity = "Field hockey"
+        let goalNote = "I scored a goal"
+        selectLockerAnimal("토끼", in: app)
+        XCTAssertTrue(record.waitForExistence(timeout: 5))
+        record.tap()
+        let editor = app.navigationBars["오늘의 기록"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+
+        let skin = app.descendants(matching: .any)["journal.entry.skin"].firstMatch
+        reveal(skin, in: app, swipingUp: true)
+        skin.tap()
+        let hockey = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "필드하키")).firstMatch
+        XCTAssertTrue(hockey.waitForExistence(timeout: 5))
+        hockey.tap()
+        let name = app.textFields["exercise.name"]
+        reveal(name, in: app, swipingUp: true)
+        name.tap()
+        let squat = "Squat"
+        name.typeText(squat)
+        assertValue(squat, in: name)
+        let weight = app.textFields["1세트 무게 (kg)"]
+        reveal(weight, in: app, swipingUp: true)
+        reveal(name, in: app, swipingUp: false)
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: squat.count))
+        name.typeText(activity)
+        assertValue(activity, in: name)
+        let reps = app.textFields["1세트 횟수 (회)"]
+        reveal(reps, in: app, swipingUp: true)
+        XCTAssertFalse(weight.exists, "필드하키 동작에는 세트 무게 입력란이 나타났습니다.")
+
+        let note = app.descendants(matching: .any)["journal.entry.note"].firstMatch
+        reveal(note, in: app, swipingUp: true)
+        note.tap()
+        note.typeText(goalNote)
+        assertValue(goalNote, in: note)
+        XCTAssertFalse(goal.exists)
+        editor.buttons["닫기"].tap()
+        XCTAssertTrue(record.waitForExistence(timeout: 5))
+        XCTAssertFalse(goal.exists, "초안을 닫으면 득점 세리머니가 나타나지 않아야 합니다.")
+
+        // The locker now holds a different animal and skin from the journal being confirmed.
+        selectLockerAnimal("강아지", in: app)
+        record.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        let confirm = app.buttons["workout.confirm"]
+        reveal(confirm, in: app, swipingUp: true)
+        confirm.tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 8))
+        XCTAssertEqual(goal.label, "골! 필드하키 스킨의 토끼")
+        let celebration = XCTAttachment(screenshot: app.screenshot())
+        celebration.name = "득점 기록 확정 직후"
+        celebration.lifetime = .keepAlways
+        add(celebration)
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(record.waitForExistence(timeout: 10))
+        XCTAssertFalse(goal.waitForExistence(timeout: 2), "지난 득점은 앱을 다시 열 때 재생되면 안 됩니다.")
+        openJournalEntry(activity, in: app)
+        app.navigationBars[activity].buttons["수정"].tap()
+        XCTAssertTrue(app.navigationBars["기록 수정"].waitForExistence(timeout: 5))
+        reveal(note, in: app, swipingUp: true)
+        assertValue(goalNote, in: note)
+        let location = " from the circle"
+        let editedNote = goalNote + location
+        note.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        note.typeText(location)
+        assertValue(editedNote, in: note)
+        reveal(confirm, in: app, swipingUp: true)
+        confirm.tap()
+        XCTAssertFalse(goal.waitForExistence(timeout: 2), "기존 득점에 위치를 덧붙였을 때 세리머니가 반복됐습니다.")
+        reveal(app.staticTexts[editedNote], in: app, swipingUp: true)
+    }
+
+    @MainActor
     func testFirstRoutinePrefillsTodayWithoutChangingTheTemplateOrCountingADraft() {
         let app = launchSession()
         let summary = weekSummary(days: 0, sets: 0, in: app)
@@ -601,6 +681,21 @@ final class WorkoutJournalUITests: XCTestCase {
         XCTAssertGreaterThan(circle, 3, "골대 앞 슈팅 서클 선이 남아야 합니다.", file: file, line: line)
         XCTAssertGreaterThan(turf, 10, "저장한 도판에 잔디 바탕이 보여야 합니다.", file: file, line: line)
         XCTAssertGreaterThan(ink, 5, "하프 코트에서 그린 검은 선이 쿼터 코트의 같은 위치에 남아야 합니다.", file: file, line: line)
+    }
+
+    @MainActor
+    private func selectLockerAnimal(_ animal: String, in app: XCUIApplication,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let locker = app.buttons["athlete.locker"]
+        reveal(locker, in: app, swipingUp: false, file: file, line: line)
+        locker.tap()
+        let bar = app.navigationBars["선수 라커룸"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), file: file, line: line)
+        let choice = app.buttons[animal]
+        reveal(choice, in: app, swipingUp: true, file: file, line: line)
+        choice.tap()
+        XCTAssertTrue(choice.isSelected, file: file, line: line)
+        bar.buttons.element(boundBy: 0).tap()
     }
 
     @MainActor

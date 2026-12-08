@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const context = vm.createContext({});
-for (const file of ["performance.js", "side-progress.js"]) {
+for (const file of ["exercise-catalog-data.js","exercise-library.js","exercise-activity.js","performance.js","side-progress.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), context);
 }
 const { sideProgressCards } = context;

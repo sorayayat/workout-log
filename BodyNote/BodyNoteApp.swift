@@ -32,12 +32,12 @@ struct BodyNoteApp: App {
                             .background(.regularMaterial).accessibilityElement(children: .contain)
                         }
                         if let receipt = store.receipt {
-                            Label(receipt.message, systemImage: "checkmark.circle.fill")
+                            JournalReceiptView(receipt: receipt)
+                                .id(receipt.id)
                                 .font(.subheadline.weight(.semibold))
                                 .frame(maxWidth: .infinity)
                                 .padding(10)
                                 .background(.regularMaterial)
-                                .accessibilityAddTraits(.isStaticText)
                                 .task(id: receipt.id) {
                                     try? await Task.sleep(for: .seconds(4))
                                     guard !Task.isCancelled, store.receipt?.id == receipt.id else { return }
@@ -56,6 +56,31 @@ struct BodyNoteApp: App {
                 try? store.flushInputs()
                 if state == .active, store.openError == nil { store.refreshReminders() }
             }
+        }
+    }
+}
+
+private struct JournalReceiptView: View {
+    let receipt: JournalStore.Receipt
+
+    var body: some View {
+        if let athlete = receipt.goalAthlete {
+            HStack(spacing: 12) {
+                GoalCelebrationPlayer(athlete: athlete)
+                    .frame(width: 50, height: 52)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("골!").font(.title3.bold()).foregroundStyle(TrackColor.green)
+                    Text(receipt.message)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("골! \(athlete.sport.title) 스킨의 \(athlete.animal.title)")
+            .accessibilityValue(receipt.message)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityIdentifier("journal.goalCelebration")
+        } else {
+            Label(receipt.message, systemImage: "checkmark.circle.fill")
+                .accessibilityAddTraits(.isStaticText)
         }
     }
 }
@@ -139,6 +164,7 @@ final class JournalStore: ObservableObject {
         let message: String
         let didLevelUp: Bool
         let addedXP: Bool
+        let goalAthlete: Athlete?
     }
 
     @Published private(set) var book = Notebook()
@@ -264,13 +290,16 @@ final class JournalStore: ObservableObject {
         let previousXP = book.xp
         let previousLevel = book.level
         let previousBadges = book.earnedSkillGoalIDs
+        let hadGoal = book.entries.first { $0.id == entry.id }?.reportsPersonalGoal ?? false
         try update { try $0.confirm(entry) }
+        let savedGoal = book.entries.first { $0.id == entry.id && $0.reportsPersonalGoal }
         refreshReminders()
         var message = "일지를 저장했어요"
         if book.xp > previousXP { message += " · +10 XP" }
         if book.level > previousLevel { message += " · 레벨 \(book.level)!" }
         let earned = book.earnedSkillGoalIDs.subtracting(previousBadges).count
         if earned > 0 { message += " · 숙련 배지 \(earned)개 획득" }
-        receipt = Receipt(message: message, didLevelUp: book.level > previousLevel, addedXP: book.xp > previousXP)
+        receipt = Receipt(message: message, didLevelUp: book.level > previousLevel, addedXP: book.xp > previousXP,
+                          goalAthlete: hadGoal ? nil : savedGoal?.appearance(using: book.athlete))
     }
 }

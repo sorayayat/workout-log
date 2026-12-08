@@ -218,7 +218,7 @@ final class JournalAttachmentTests: XCTestCase {
             try file.save(book)
             XCTAssertEqual(try file.load().entries.first?.attachments, [photo])
             let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any])
-            XCTAssertEqual(envelope["version"] as? Int, 5)
+            XCTAssertEqual(envelope["version"] as? Int, 6)
         }
     }
 }

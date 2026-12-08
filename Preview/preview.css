@@ -125,6 +125,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     0%, 72%, 100% { --alternate-frame: 1; }
     23% { --alternate-frame: 0; }
   }
+  .goal-scorer .pose-sprite { animation: goal-hop 1.15s ease-in-out; }
+  @keyframes goal-hop {
+    0%, 100% { transform: none; }
+    10%, 48%, 88% { transform: scale(1.06,.90); }
+    30% { transform: translate(-13%,-16%) rotate(-8deg); }
+    68% { transform: translate(13%,-21%) rotate(8deg); }
+  }
 }
 .stamp { position: absolute; top: 47.2%; transform: translate(-50%,-50%); width: 4.5%; aspect-ratio: 1;
   display: grid; place-items: center; color: white; background: var(--green); border-radius: 50%; font: 700 clamp(9px,1vw,13px)/1 sans-serif; }
@@ -179,6 +186,14 @@ progress::-webkit-progress-value { background: var(--green); border-radius: 8px;
 #tabs canvas { width: 22px; height: 22px; }
 .home-line { flex: none; width: 90px; height: 4px; margin: 7px auto; background: #111; border-radius: 4px; }
 #notice { padding: 6px 10px; text-align: center; font-size: 13px; background: #e4ebd5; color: var(--green); }
+#notice:has(.goal-celebration) { padding: 0; }
+.goal-celebration { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 76px;
+  padding: 8px 14px; text-align: start; background: #e8efda; border-block: 1px solid #cedac4; }
+.goal-scorer { flex: none; display: grid; place-items: end center; width: 62px; height: 58px;
+  background: radial-gradient(ellipse 19px 3px at 50% 95%, #a2b795 85%, transparent); }
+.goal-scorer .pose-sprite { width: 46px; height: 52px; transform-origin: center bottom; }
+.goal-receipt { display: grid; gap: 3px; line-height: 1.35; }
+.goal-receipt strong { font-size: 22px; line-height: 1; }
 .controls { color: #fff8e9; padding: 5px 0; }
 .controls h1 { margin: 0 0 16px; font-size: 24px; letter-spacing: -.04em; }
 .controls h1 span { margin-left: 4px; font-size: 13px; font-weight: 400; }
@@ -248,6 +263,8 @@ label.field { display: grid; gap: 4px; margin: 8px 0; color: var(--muted); font-
 input,textarea,select { width: 100%; min-width: 0; padding: 7px 8px; color: var(--ink); background: white; border: 1px solid #cecbbc; border-radius: 7px; font-size: 14px; }
 textarea { min-height: 58px; resize: vertical; }
 .set-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.exercise-options { display: grid; column-gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); }
+[data-exercise-activity="fieldHockey"] .set-weight { display: none; }
 .set-table th, .set-table td { padding: 4px 3px; text-align: left; }
 .set-table thead th { border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 600; }
 .set-table th:first-child { width: 44px; }

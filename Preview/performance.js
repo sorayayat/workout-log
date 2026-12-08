@@ -27,26 +27,35 @@ function drillSummary(drill) {
 function performanceReading(entry, ex, index) {
   if (entry.kind === "rest" || ex.drill || ex.unit !== "회" || !ex.sets.length) return null;
   // This value identifies a set goal in the v1 file format, independently of the outfit.
-  const condition = { sport: "weightTraining", name: clean(ex.name), equipment: clean(ex.equipment || "") };
+  const hockey = isFieldHockeyActivity(ex);
+  const condition = { sport: "weightTraining", name: clean(ex.name), equipment: clean(ex.equipment || ""),
+    activity:hockey ? "fieldHockey" : "general" };
   if (ex.sets.length > 1) {
     condition.rest = wholeNumber(ex.restSeconds);
     if (condition.rest === null) return null;
   }
-  condition.sets = ex.sets.map((s, i) => [s.kg === "" || s.kg == null ? null : Number(s.kg),
+  condition.sets = ex.sets.map((s, i) => [hockey || s.kg === "" || s.kg == null ? null : Number(s.kg),
     s.side, i < ex.sets.length - 1 ? Number(s.amount) : null]);
   const value = Number(ex.sets.at(-1).amount);
   return Number.isSafeInteger(value) ? { entry, index, name: ex.name, condition, value } : null;
 }
 
+function isHockeyCondition(c) {
+  return (c.activity ?? inferredExerciseActivity(c)) === "fieldHockey";
+}
 function conditionKey(c) {
-  return JSON.stringify([c.name, c.equipment, c.rest, c.sets]);
+  if (!isHockeyCondition(c)) return JSON.stringify([c.name, c.equipment, c.rest, c.sets]);
+  const sets = c.sets.map(([,side,reps])=>[null,side,reps]);
+  return JSON.stringify([c.name,c.equipment,c.rest,sets,"fieldHockey"]);
 }
 
 function conditionLabel(c) {
   const parts = [c.equipment].filter(Boolean);
-  parts.push(c.sets.map(([kg, side, reps]) =>
-    [kg == null ? "맨몸" : kg + " kg", side === "구분 없음" ? "" : side, reps == null ? "" : "× " + reps]
-      .filter(Boolean).join(" ")).join(" / "));
+  const hockey = isHockeyCondition(c);
+  if (hockey) parts.push("필드하키");
+  parts.push(c.sets.map(([kg, side, reps],i) =>
+    [hockey ? "" : kg == null ? "맨몸" : kg + " kg", side === "구분 없음" ? "" : side, reps == null ? "" : "× " + reps]
+      .filter(Boolean).join(" ") || (i+1)+"세트").join(" / "));
   if (c.rest != null) parts.push("휴식 " + c.rest + "초");
   return parts.join(" · ");
 }

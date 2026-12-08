@@ -52,6 +52,7 @@ private struct SetSummary: View {
     let exercise: Exercise
 
     var body: some View {
+        let showsWeight = !exercise.isFieldHockeyActivity
         if let drill = exercise.drill {
             Text(drill.summary).font(.subheadline)
         }
@@ -60,7 +61,9 @@ private struct SetSummary: View {
                 Text("\(index + 1)세트").foregroundStyle(.secondary)
                 Spacer()
                 if set.side != .unspecified { Text(set.side.title) }
-                if let weight = set.weightKg { Text("\(weight.formatted()) kg ·") }
+                if showsWeight, let weight = set.weightKg {
+                    Text("\(weight.formatted()) kg ·")
+                }
                 Text("\(set.amount)\(exercise.unit.title)").bold()
             }
             .font(.subheadline)

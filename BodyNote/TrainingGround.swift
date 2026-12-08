@@ -120,18 +120,59 @@ struct AthletePlayer: View {
         } else {
             GeometryReader { proxy in
                 PhaseAnimator(motion.beats) { beat in
-                    AthleteImage(animal: athlete.animal, sport: athlete.sport,
-                                 motion: motion, alternateFrame: beat.alternateFrame)
-                        .contentTransition(.identity)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .scaleEffect(x: beat.scaleX, y: beat.scaleY, anchor: .bottom)
-                        .rotationEffect(.degrees(beat.degrees), anchor: .bottom)
-                        .offset(x: beat.x * proxy.size.width, y: beat.y * proxy.size.height)
+                    AthleteBeatFrame(athlete: athlete, motion: motion, beat: beat, size: proxy.size)
                 } animation: { beat in
                     .easeInOut(duration: beat.seconds)
                 }
             }
             .id(motion)
+        }
+    }
+}
+
+private struct AthleteBeatFrame: View {
+    let athlete: Athlete
+    let motion: TrainingMotion
+    let beat: MotionBeat
+    let size: CGSize
+
+    var body: some View {
+        AthleteImage(animal: athlete.animal, sport: athlete.sport,
+                     motion: motion, alternateFrame: beat.alternateFrame)
+            .contentTransition(.identity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .scaleEffect(x: beat.scaleX, y: beat.scaleY, anchor: .bottom)
+            .rotationEffect(.degrees(beat.degrees), anchor: .bottom)
+            .offset(x: beat.x * size.width, y: beat.y * size.height)
+    }
+}
+
+struct GoalCelebrationPlayer: View {
+    let athlete: Athlete
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var started = false
+
+    private static let beats: [MotionBeat] = [
+        .init(seconds: 0.22),
+        .init(seconds: 0.14, scaleX: 1.06, scaleY: 0.88, alternateFrame: true),
+        .init(seconds: 0.26, x: -0.13, y: -0.16, degrees: -12),
+        .init(seconds: 0.18, x: -0.05, scaleX: 1.04, scaleY: 0.91),
+        .init(seconds: 0.28, x: 0.13, y: -0.18, degrees: 12),
+        .init(seconds: 0.22, scaleX: 1.03, scaleY: 0.95)
+    ]
+
+    var body: some View {
+        if reduceMotion {
+            AthleteImage(animal: athlete.animal, sport: athlete.sport, motion: .levelUp)
+        } else {
+            GeometryReader { proxy in
+                PhaseAnimator(Self.beats, trigger: started) { beat in
+                    AthleteBeatFrame(athlete: athlete, motion: .levelUp, beat: beat, size: proxy.size)
+                } animation: { beat in
+                    .easeInOut(duration: beat.seconds)
+                }
+                .onAppear { started = true }
+            }
         }
     }
 }

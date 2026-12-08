@@ -5,6 +5,7 @@ public struct SideProgressCondition: Hashable {
     fileprivate let equipment: String
     public let weightKg: Double?
     public let unit: ExerciseUnit
+    public let activity: ExerciseActivity
 }
 
 public struct SideReading: Identifiable {
@@ -52,10 +53,12 @@ public extension Notebook {
                 let nameKey = exercise.key
                 guard !nameKey.isEmpty, target == nil || target == nameKey else { continue }
                 let equipmentKey = Exercise.key(for: exercise.equipment)
+                let activity = exercise.activity
                 for set in exercise.sets.reversed() where set.side == .left || set.side == .right {
-                    guard set.amount > 0, set.weightKg.map({ $0.isFinite && $0 >= 0 }) ?? true else { continue }
+                    let weight = activity == .fieldHockey ? nil : set.weightKg
+                    guard set.amount > 0, weight.map({ $0.isFinite && $0 >= 0 }) ?? true else { continue }
                     let condition = SideProgressCondition(name: nameKey, equipment: equipmentKey,
-                                                          weightKg: set.weightKg, unit: exercise.unit)
+                                                          weightKg: weight, unit: exercise.unit, activity: activity)
                     if cards[condition] == nil {
                         order.append(condition)
                         cards[condition] = SideProgressCard(id: condition, name: exercise.name,

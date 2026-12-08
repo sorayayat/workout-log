@@ -46,13 +46,19 @@ function editorSnapshot(ctx, entry) {
 }
 function installEditor(item) {
   draft = structuredClone(item.entry);
+  const source = item.editing ? book.entries.find(e=>e.id===item.id) : item.routineID ? findRoutine(book,item.routineID) : undefined;
+  if (item.editing) {
+    for (const {i,j,name,kg,id} of recordedHockeyWeights(source)) {
+      const row = draft.exercises[i], set = row?.sets[j];
+      if (row?.name===name && set?.kg===kg && set.id==null) set.id = id;
+    }
+  }
   draft.exercises.forEach((ex,i)=>{
     if (item.defaultUnits?.[i]) rowsWithDefaultUnit.add(ex);
     if (item.sideInputs?.[i]) rowsWithSideInput.add(ex);
   });
   const {updated, ...snapshot} = item;
   liveEditors.set(item.id,snapshot);
-  const source = item.editing ? book.entries.find(e=>e.id===item.id) : item.routineID ? findRoutine(book,item.routineID) : undefined;
   editorBases.set(item.id, {draft:book.drafts?.find(d=>d.id===item.id),source,epoch:book.previewEpoch});
 }
 function beginEditor(view, entry, options = {}, saved = null) {
@@ -127,7 +133,7 @@ function resumeEditor(id) {
 function draftSummary(entry) {
   const exercise = entry.kind === "rest" ? null : entry.exercises[0];
   const first = exercise?.sets[0];
-  const weight = String(first?.kg ?? "").trim();
+  const weight = exercise && !isFieldHockeyActivity(exercise) ? String(first?.kg ?? "").trim() : "";
   const amount = String(first?.amount ?? "").trim();
   const measures = [weight && weight+" kg", amount && amount+(exercise?.unit ?? "")].filter(Boolean);
   const note = (entry.note || exercise?.note || entry.before || "").trim();

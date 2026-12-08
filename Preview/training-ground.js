@@ -73,6 +73,12 @@ function poseSprite(animal, sport, motion) {
   const col = Object.keys(animals).indexOf(animal), row = Object.keys(sports).indexOf(sport);
   return `<i class="pose-sprite" aria-hidden="true" style="background-image:url('${assetRoot}Motion-${motion}.imageset/art.png');background-position:${col*100/3}% ${row*100/3}%"></i>`;
 }
+function goalCelebration(appearance, receipt) {
+  const {animal,sport} = appearance;
+  return `<span class="goal-celebration" data-animal="${animal}" data-skin="${sport}">
+    <span class="goal-scorer" role="img" aria-label="${animals[animal]} · ${sports[sport]}">${poseSprite(animal,sport,"levelUp")}</span>
+    <span class="goal-receipt"><strong>골!</strong><span>${esc(receipt)}</span></span></span>`;
+}
 function motionPlayer(animal, sport, motion) {
   let alternate = "";
   if (motion === "run") alternate = poseSprite(animal, sport, "runContact");

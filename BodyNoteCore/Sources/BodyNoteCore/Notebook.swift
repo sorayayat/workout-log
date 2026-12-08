@@ -1,7 +1,7 @@
 import Foundation
 
 public enum NotebookError: LocalizedError {
-    case missingExercise, invalidSet, missingEntry, tooEarlyForFollowUp
+    case missingExercise, invalidSet, invalidAmount, missingEntry, tooEarlyForFollowUp
     case invalidGoal, reflectionLocked, unsupportedFile
     case invalidRest, archivedDrill, invalidSkillTarget, skillSourceChanged
     case missingRoutineName, missingRoutine, restRoutine
@@ -9,7 +9,8 @@ public enum NotebookError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .missingExercise: return "운동 이름을 입력해 주세요."
-        case .invalidSet: return "각 운동에 세트를 추가하고 양수인 수행량과 0 이상의 중량을 입력해 주세요."
+        case .invalidAmount: return "각 운동에 세트를 추가하고 수행량을 1 이상 입력해 주세요."
+        case .invalidSet: return "무게는 0 이상의 숫자로 입력하거나 비워 주세요."
         case .missingEntry: return "해당 기록을 찾을 수 없어요."
         case .tooEarlyForFollowUp: return "다음 날부터 몸 상태를 덧붙일 수 있어요."
         case .invalidGoal: return "목표 운동과 목표 일수를 확인해 주세요."
@@ -152,9 +153,19 @@ public struct Notebook: Codable, Equatable {
                     throw NotebookError.archivedDrill
                 }
             } else {
-                guard !exercise.sets.isEmpty, exercise.sets.allSatisfy({ set in
-                    set.amount > 0 && (set.weightKg.map { $0.isFinite && $0 >= 0 } ?? true)
-                }) else { throw NotebookError.invalidSet }
+                guard !exercise.sets.isEmpty, exercise.sets.allSatisfy({ $0.amount > 0 }) else {
+                    throw NotebookError.invalidAmount
+                }
+                if exercise.isFieldHockeyActivity {
+                    // Keep previously recorded loads on the same historical sets only.
+                    let prior = original?.exercises.first { $0.id == exercise.id && $0.isFieldHockeyActivity }
+                    let weights = (prior?.sets ?? []).reduce(into: [UUID: Double]()) { $0[$1.id] = $1.weightKg }
+                    for index in exercise.sets.indices {
+                        exercise.sets[index].weightKg = weights[exercise.sets[index].id]
+                    }
+                } else if exercise.sets.contains(where: { $0.weightKg.map { !$0.isFinite || $0 < 0 } ?? false }) {
+                    throw NotebookError.invalidSet
+                }
                 if let rest = exercise.restSeconds, rest < 0 { throw NotebookError.invalidRest }
             }
             return exercise

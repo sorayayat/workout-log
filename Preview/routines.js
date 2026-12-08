@@ -2,6 +2,7 @@
 
 function copyExercises(source) {
   return structuredClone(source).map(exercise => {
+    const hockey = isFieldHockeyActivity(exercise);
     exercise.note = "";
     if (exercise.drill) {
       const running = exercise.drill.sport === "running";
@@ -9,16 +10,34 @@ function copyExercises(source) {
       const amount = running ? exercise.drill.meters : exercise.drill.attempts;
       exercise.sets = [{ amount: amount ?? 1, kg: "", side: "구분 없음" }];
       delete exercise.drill;
+      if (hockey !== isFieldHockeyActivity(exercise)) exercise.activityOverride = hockey ? "fieldHockey" : "general";
     }
     delete exercise.id;
-    for (const set of exercise.sets) delete set.id;
+    for (const set of exercise.sets) {
+      delete set.id;
+      if (hockey) delete set.kg;
+    }
     return exercise;
   });
+}
+
+// A pre-classification journal may contain real weights without set IDs.
+// Only the sets belonging to that confirmed journal can retain an archived value.
+function* recordedHockeyWeights(entry) {
+  for (const [i,ex] of (entry?.exercises ?? []).entries()) {
+    if (!isFieldHockeyActivity(ex) || ex.drill) continue;
+    for (const [j,set] of ex.sets.entries()) {
+      if (set.kg != null && set.kg !== "") {
+        yield {i,j,name:ex.name,kg:set.kg,id:set.id ?? `${entry.id}-hockey-${i}-${j}`};
+      }
+    }
+  }
 }
 
 // Journal and routine saves both validate a private copy before persisting it.
 function normalizeExercises(exercises, original) {
   if (!exercises.length) throw Error("운동을 추가해 주세요.");
+  const archived = new Map(Array.from(recordedHockeyWeights(original),row=>[row.id,row.kg]));
   for (const ex of exercises) {
     ex.name = ex.name.trim();
     if (!ex.name) throw Error("운동 이름을 입력해 주세요.");
@@ -34,15 +53,20 @@ function normalizeExercises(exercises, original) {
       ex.restSeconds = wholeNumber(ex.restSeconds);
       if (ex.restSeconds === null) throw Error("세트 간 휴식은 0초 이상의 정수로 입력해 주세요.");
     } else { delete ex.restSeconds; }
+    const hockey = isFieldHockeyActivity(ex);
     for (const set of ex.sets) {
-      const kg = String(set.kg ?? "").replace(",", ".");
+      const kg = hockey ? "" : String(set.kg ?? "").replace(",", ".");
       const amount = String(set.amount ?? "");
       if (!/^\d+$/.test(amount) || !Number.isSafeInteger(+amount) || +amount <= 0 ||
           (kg !== "" && (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(kg) || !Number.isFinite(+kg)))) {
-        throw Error("세트의 수행량과 중량을 확인해 주세요.");
+        throw Error(hockey ? "세트의 수행량을 확인해 주세요." : "세트의 수행량과 중량을 확인해 주세요.");
       }
       set.amount = +set.amount;
-      set.kg = kg === "" ? "" : +kg;
+      if (!hockey) set.kg = kg === "" ? "" : +kg;
+      else if (archived.has(set.id)) {
+        set.kg = archived.get(set.id);
+        archived.delete(set.id);
+      } else delete set.kg;
     }
   }
 }
