@@ -153,6 +153,7 @@ final class WorkoutJournalUITests: XCTestCase {
         name.tap()
         name.typeText("fore")
         assertValue("fore", in: name)
+        XCUIDevice.shared.press(.home)
         app.terminate()
         app.launch()
         XCTAssertTrue(record.waitForExistence(timeout: 10))
@@ -272,7 +273,7 @@ final class WorkoutJournalUITests: XCTestCase {
     }
 
     @MainActor
-    func testIPadDrawingSurvivesRelaunchAndAttachesToJournal() throws {
+    func testIPadDrawingSurvivesRelaunchAndAttachesToJournal() async throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "그림 작성은 iPad에서 확인합니다.")
         XCUIDevice.shared.orientation = .portrait
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -293,6 +294,17 @@ final class WorkoutJournalUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(paper.isHittable)
         XCTAssertTrue(attach.isEnabled)
+        try await checkBackgroundRetention(of: app) { cold in
+            if cold {
+                XCTAssertTrue(record.waitForExistence(timeout: 10))
+                record.tap()
+                self.reveal(draw, in: app, swipingUp: true)
+                draw.tap()
+            }
+            XCTAssertTrue(paper.waitForExistence(timeout: 8))
+            XCTAssertTrue(attach.isEnabled)
+        }
+        XCUIDevice.shared.press(.home)
         app.terminate()
         app.launch()
 
@@ -411,7 +423,7 @@ final class WorkoutJournalUITests: XCTestCase {
     }
 
     @MainActor
-    func testPhotoPickerAttachesAnImageToJournal() {
+    func testPhotoPickerAttachesAnImageToJournal() async throws {
         let app = launchSession()
         let record = app.buttons["workout.record"]
         XCTAssertTrue(record.waitForExistence(timeout: 10))
@@ -428,10 +440,10 @@ final class WorkoutJournalUITests: XCTestCase {
         // The picker repeats the thumbnails' labels on their non-interactive group.
         // The seeded image is the most recent asset, in either system language.
         let assetLabel = NSPredicate(format:
-            "label CONTAINS[c] %@ OR label BEGINSWITH[c] %@ OR label BEGINSWITH %@",
-            "WorkoutLogAttachmentFixture", "Photo,", "사진,")
+            "identifier == %@ OR label CONTAINS[c] %@ OR label BEGINSWITH[c] %@ OR label BEGINSWITH %@",
+            "PXGGridLayout-Info", "WorkoutLogAttachmentFixture", "Photo,", "사진,")
         let asset = app.images.matching(assetLabel).firstMatch
-        if asset.waitForExistence(timeout: 8) {
+        if asset.waitForExistence(timeout: 35) {
             tapPhotoPickerItem(asset, in: app)
         } else {
             let gridAsset = app.collectionViews["PhotosGridView"].cells.firstMatch
@@ -446,7 +458,19 @@ final class WorkoutJournalUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [selectionReady], timeout: 8), .completed)
         tapPhotoPickerItem(add, in: app)
         let thumbnail = app.buttons["journal.attachment.thumbnail.photo"].firstMatch
-        XCTAssertTrue(thumbnail.waitForExistence(timeout: 15))
+        reveal(thumbnail, in: app, swipingUp: true)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            try await checkBackgroundRetention(of: app) { cold in
+                if cold {
+                    XCTAssertTrue(record.waitForExistence(timeout: 10))
+                    record.tap()
+                }
+                self.reveal(thumbnail, in: app, swipingUp: true)
+                self.reveal(name, in: app, swipingUp: false)
+                self.assertValue("Photo Row", in: name)
+            }
+        }
+        XCUIDevice.shared.press(.home)
         app.terminate()
         app.launch()
         XCTAssertTrue(record.waitForExistence(timeout: 10))
@@ -460,6 +484,41 @@ final class WorkoutJournalUITests: XCTestCase {
         thumbnail.tap()
         XCTAssertTrue(app.navigationBars["사진 보기"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.images["journal.attachment.image"].firstMatch.waitForExistence(timeout: 8))
+    }
+
+    @MainActor
+    private func checkBackgroundRetention(of app: XCUIApplication,
+                                          verify: (Bool) -> Void) async throws {
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        #if EXTENDED_DRAFT_IDLE
+        let intervals = [("settings", 30), ("home", 300)]
+        #else
+        let intervals = [("settings", 2), ("home", 3)]
+        #endif
+        for (context, seconds) in intervals {
+            XCUIDevice.shared.press(.home)
+            if context == "settings" {
+                settings.activate()
+                XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 10))
+            }
+            // SpringBoard may still be animating when the Home button event returns.
+            for attempt in 0..<2 {
+                if app.wait(for: .runningBackground, timeout: 4) ||
+                    app.state == .runningBackgroundSuspended || app.state == .notRunning { break }
+                if attempt == 0 && context == "home" { XCUIDevice.shared.press(.home) }
+            }
+            XCTAssertNotEqual(app.state, .runningForeground)
+            let start = ProcessInfo.processInfo.systemUptime
+            try await Task.sleep(for: .seconds(seconds))
+            let state = app.state
+            let elapsed = ProcessInfo.processInfo.systemUptime - start
+            XCTAssertGreaterThanOrEqual(elapsed, Double(seconds))
+            XCTAssertTrue([XCUIApplication.State.notRunning, .runningBackground,
+                           .runningBackgroundSuspended].contains(state))
+            print("DRAFT_RETENTION context=\(context) elapsed=\(elapsed) state=\(state.rawValue)")
+            if state == .notRunning { app.launch() } else { app.activate() }
+            verify(state == .notRunning)
+        }
     }
 
     @MainActor

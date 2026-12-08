@@ -139,6 +139,7 @@ private final class JournalSketch: NSObject, ObservableObject, PKCanvasViewDeleg
     private var media: JournalAttachmentStore?
     private var draftID: UUID?
     private var savedData: Data?
+    private let autosave = DraftAutosave()
 
     func load(from media: JournalAttachmentStore, draftID: UUID, template: JournalDrawingTemplate) {
         guard !ready else { return }
@@ -178,11 +179,12 @@ private final class JournalSketch: NSObject, ObservableObject, PKCanvasViewDeleg
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         hasInk = !canvasView.drawing.bounds.isEmpty
-        saveChanges()
+        autosave.schedule { [weak self] in self?.saveChanges() }
     }
 
     @discardableResult
     func saveChanges() -> Bool {
+        autosave.cancel()
         guard ready, let media, let draftID else { return true }
         let drawing = canvas.drawing
         let data = attached || drawing.bounds.isEmpty ? nil : drawing.dataRepresentation()

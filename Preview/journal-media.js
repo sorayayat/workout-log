@@ -183,6 +183,11 @@ async function attachToJournal(ctx, kind, prepare, sketchID=null) {
   const releases = [];
   setMediaBusy(id,true);
   try {
+    let draftSaved = false;
+    await writeWithPreviewLock(()=>{
+      if (draft?.id === id && pages.includes(ctx)) draftSaved = persistEditor(ctx,true);
+    });
+    if (!draftSaved) return false;
     const blobs = await prepare();
     staged = blobs.map(blob=>({id:uid(),kind,blob}));
     for (const item of staged) releases.push(pinMedia(mediaPrefix+item.id));

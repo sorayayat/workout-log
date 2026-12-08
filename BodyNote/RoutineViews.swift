@@ -125,6 +125,7 @@ private struct RoutineForm: View {
                 }
             } footer: { DraftSaveStatus() }
         }
+        .onDisappear { try? store.flushInputs() }
         .navigationTitle(draft.routineID == nil ? "루틴 만들기" : "루틴 편집")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

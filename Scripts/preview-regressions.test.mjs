@@ -12,6 +12,21 @@ const screenText = app => app.evaluate("document.querySelector('#screen').innerT
 // Input and click handlers queue their writes under this Web Lock before rendering.
 const afterWrites = app => app.evaluate("navigator.locks.request('workout-log-preview', () => true)");
 
+test("마지막 입력 후 3초에만 일지 초안을 저장하고 확정 기록은 그대로 둔다", () => withPreview(async ({app}) => {
+  await app.action("new");
+  const savedName = async () => (await app.stored())?.drafts?.[0]?.entry.exercises[0].name;
+  await app.input(exerciseName, "Row");
+  await afterWrites(app);
+  await new Promise(resolve => setTimeout(resolve, 1700));
+  assert.notEqual(await savedName(), "Row");
+  await app.input(exerciseName, "Row 2");
+  await afterWrites(app);
+  await new Promise(resolve => setTimeout(resolve, 1700));
+  assert.notEqual(await savedName(), "Row 2");
+  await until("idle draft persisted", async () => await savedName() === "Row 2");
+  assert.equal((await app.stored()).entries.length, 0);
+}));
+
 async function loadExamples(app) {
   await app.evaluate("window.confirm = () => true");
   await app.click('[data-reset="sample"]');

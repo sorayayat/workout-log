@@ -202,7 +202,17 @@ function flushForms() {
   unsavedForms.clear();
   return true;
 }
-function flushWorkspace() { return flushJournalDrawing() && persistEditor() && flushForms(); }
+let editorSaveTimer;
+function scheduleEditorSave() {
+  clearTimeout(editorSaveTimer);
+  editorSaveTimer = setTimeout(() => {
+    window.dispatchEvent(new Event("journal-idle-save"));
+  }, 3000);
+}
+function flushWorkspace() {
+  clearTimeout(editorSaveTimer);
+  return flushJournalDrawing() && persistEditor() && flushForms();
+}
 function clearForm(next,...ids) {
   if (next.formInputs) for (const id of ids) delete next.formInputs[formKey(id)];
 }

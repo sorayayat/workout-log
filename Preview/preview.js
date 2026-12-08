@@ -575,9 +575,10 @@ function confirmEntry() {
     (after.level > before.level ? ` · 레벨 ${after.level}!` : "") + (earned ? ` · 숙련 배지 ${earned}개 획득` : ""));
 }
 
+listenToWrites(window,"journal-idle-save",()=>flushWorkspace());
 listenToWrites(document,"input", ({target: t}, value) => {
   if (rememberForm(t.id,value,t.dataset.formKey)) return;
-  if (t.id === "routine-name") { page().routineName = value; persistEditor(); return; }
+  if (t.id === "routine-name") { page().routineName = value; scheduleEditorSave(); return; }
   if (t.id === "catalog-query") {
     page().query = value;
     saveRoute(true);
@@ -597,7 +598,7 @@ listenToWrites(document,"input", ({target: t}, value) => {
     pin.hidden = !pin.textContent;
   }
   if (t.dataset.field === "bodySignal") $("#body-guidance").innerHTML = signalGuidance(value) ? muted(signalGuidance(value)) : "";
-  persistEditor();
+  scheduleEditorSave();
 });
 document.addEventListener("focusin", ({target: t}) => {
   if (t.dataset?.field === "name") updateNameSuggestions(t);
@@ -817,12 +818,16 @@ window.addEventListener("popstate",event=>{
   refreshBook();
   restoreNavigation(event.state,selectedTab);
 });
-window.addEventListener("pagehide",()=>{
+function flushBeforeSuspension() {
   finishActiveStroke();
   const base = settlingWrite?.start ?? book;
   for (const complete of [...queuedEvents]) complete();
   flushWorkspace();
   if (canPersist) saveInterrupted(base,book);
+}
+window.addEventListener("pagehide",flushBeforeSuspension);
+document.addEventListener("visibilitychange",()=>{
+  if (document.visibilityState === "hidden") flushBeforeSuspension();
 });
 window.addEventListener("storage",event=>{
   if (event.key !== key || queuedEvents.size || unsavedForms.size || pages.some(ctx=>ctx.draftID) ||

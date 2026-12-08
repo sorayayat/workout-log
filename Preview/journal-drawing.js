@@ -79,6 +79,7 @@ function updateDrawingButtons() {
     session.unsaved ? "그림 초안을 저장하지 못했어요. 저장 공간을 확인해 주세요." :
     session.linkFailed ? "그림이 아직 일지 초안에 저장되지 않았어요." :
     session.linkPending ? "그림 초안을 저장하는 중…" :
+    session.dirty ? "입력을 멈추면 3초 후 임시 저장돼요." :
     hasDrawingContent(session) ? "그림 초안을 저장했어요." : "");
 }
 function saveSketch(session) {
@@ -95,6 +96,7 @@ function saveSketch(session) {
   }
   if (next) session.entry.workingSketch = next;
   else delete session.entry.workingSketch;
+  session.dirty = false;
   session.unsaved = false;
   session.linkPending = true;
   window.dispatchEvent(new CustomEvent("journal-sketch-save",{detail:{session,previous}}));
@@ -117,13 +119,15 @@ function finishActiveStroke() {
   const session = inkSession;
   if (session?.pointer == null) return;
   session.pointer = null;
-  saveSketch(session);
+  session.dirty = true;
+  scheduleEditorSave();
+  updateDrawingButtons();
 }
 function flushJournalDrawing() {
   const session = inkSession;
   if (!session?.canvas.isConnected) return true;
   finishActiveStroke();
-  if (session.unsaved && !saveSketch(session)) return false;
+  if ((session.dirty || session.unsaved) && !saveSketch(session)) return false;
   return !(session.linkFailed || session.linkPending) || linkSketchToDraft(session);
 }
 function mountJournalDrawing() {
@@ -167,6 +171,7 @@ function mountJournalDrawing() {
         session.boardError || attachmentJobs.has(draft.id)) return;
     e.preventDefault();
     session.pointer = e.pointerId;
+    clearTimeout(editorSaveTimer);
     canvas.setPointerCapture(e.pointerId);
     session.strokes.push({color:$("#ink-color").value,points:[]});
     appendPoint(e);
@@ -194,7 +199,9 @@ function undoJournalStroke() {
   finishActiveStroke();
   inkSession.strokes.pop();
   paintJournalDrawing(inkSession);
-  saveSketch(inkSession);
+  inkSession.dirty = true;
+  scheduleEditorSave();
+  updateDrawingButtons();
 }
 function attachJournalDrawing() {
   if (!inkSession || inkSession.readError || inkSession.loadingBoard || inkSession.boardError || !hasDrawingContent(inkSession)) return;

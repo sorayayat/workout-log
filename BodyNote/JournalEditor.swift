@@ -141,7 +141,10 @@ struct JournalEditor: View {
         .safeAreaInset(edge: .bottom) { photoProgress }
         .task(id: selectedPhotos) { await importPhotos(selectedPhotos) }
         .onAppear { hasSketch = scratchExists }
-        .onDisappear { selectedPhotos = [] }
+        .onDisappear {
+            try? store.flushInputs()
+            selectedPhotos = []
+        }
         .fullScreenCover(item: $presentedDrawing, onDismiss: { hasSketch = scratchExists }) { presented in
             NavigationStack {
                 JournalDrawingView(draftID: presented.id, initialTemplate: draft.drawingTemplate ?? .blank,
@@ -318,7 +321,7 @@ struct DraftSaveStatus: View {
                 Button("다시 저장") { try? store.flushInputs() }
             }
         } else {
-            Text("작성 중인 내용은 이 기기에 자동으로 보관돼요.")
+            Text("입력을 멈추면 3초 후 임시 저장돼요.")
         }
     }
 }

@@ -1,6 +1,14 @@
 name: Workout Log iOS
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      extended_draft_idle:
+        description: "Measure 30 seconds in Settings and 5 minutes on the Home Screen"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,6 +33,7 @@ jobs:
         run: bash Scripts/test-ios-beta.sh
         env:
           WORKOUT_SIM_FAMILY: ${{ matrix.family }}
+          WORKOUT_EXTENDED_DRAFT_IDLE: ${{ inputs.extended_draft_idle }}
           WORKOUT_UI_RESULT_PATH: ${{ runner.temp }}/WorkoutLog.xcresult
           WORKOUT_SIMULATOR_ZIP_PATH: ${{ runner.temp }}/${{ matrix.artifact }}.zip
       - name: Publish the tested Apple Silicon simulator app

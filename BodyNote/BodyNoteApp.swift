@@ -148,6 +148,7 @@ final class JournalStore: ObservableObject {
     @Published var reminderStatus = ""
     @Published private(set) var inputSaveProblem: String?
     private var pendingInput = false
+    private let draftAutosave = DraftAutosave()
     private var reminderRevision = 0
     private var updatingReminders = false
     private let topics: any CoachTopicChoosing
@@ -183,12 +184,14 @@ final class JournalStore: ObservableObject {
     func update(_ change: (inout Notebook) throws -> Void) throws {
         if let openError { throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: openError]) }
         book = try repository.applying(to: book, change)
+        draftAutosave.cancel()
         pendingInput = false
         inputSaveProblem = nil
     }
 
     /// Draft input remains resumable in memory even if the device is full or locked.
     func flushInputs() throws {
+        draftAutosave.cancel()
         guard pendingInput else { return }
         do {
             try repository.save(book)
@@ -204,7 +207,7 @@ final class JournalStore: ObservableObject {
         guard book.drafts.first != draft else { return }
         book.keepDraft(draft)
         pendingInput = true
-        try? flushInputs()
+        draftAutosave.schedule { [weak self] in try? self?.flushInputs() }
     }
 
     func formValue(_ key: String, fallback: String = "") -> String {

@@ -52,7 +52,14 @@ result_path=${WORKOUT_UI_RESULT_PATH:-"$(mktemp -d)/WorkoutLog.xcresult"}
 test_args=(-configuration Debug -destination "platform=iOS Simulator,id=$simulator,arch=$(uname -m)"
   -parallel-testing-enabled NO -resultBundlePath "$result_path")
 ui_tests=BodyNoteUITests/WorkoutJournalUITests
-if [[ "$device_family" == iPad ]]; then
+if [[ "${WORKOUT_EXTENDED_DRAFT_IDLE:-false}" == true ]]; then
+  test_args+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) EXTENDED_DRAFT_IDLE')
+  if [[ "$device_family" == iPad ]]; then
+    test_args+=("-only-testing:$ui_tests/testIPadDrawingSurvivesRelaunchAndAttachesToJournal")
+  else
+    test_args+=("-only-testing:$ui_tests/testPhotoPickerAttachesAnImageToJournal")
+  fi
+elif [[ "$device_family" == iPad ]]; then
   test_args+=("-only-testing:$ui_tests/testPhotoPickerAttachesAnImageToJournal"
               "-only-testing:$ui_tests/testIPadDrawingSurvivesRelaunchAndAttachesToJournal"
               "-only-testing:$ui_tests/testIPadHockeyBoardsKeepInkInTheExportedQuarterCourt")
