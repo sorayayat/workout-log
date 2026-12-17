@@ -511,13 +511,23 @@ function goalView() {
 
 function rankingPreview() {
   const scope = page().scope ?? "friends", period = page().period ?? "week";
+  const header = heading("랭킹") + muted("예시 기록 · 실제 로그인과 초대는 iPhone·iPad 앱에서 이용해요.")
+    + segments([["friends","개인전"],["teams","팀전"],["goals","시즌 팀 득점"]],scope,"ranking-scope");
+  if (scope === "goals") {
+    const season = page().season ?? "winter";
+    const winter = season === "winter";
+    return header + segments([["winter","겨울 리그"],["autumn","가을 리그"]],season,"ranking-season")
+      + muted("양 팀이 확인한 정규 경기만 집계해요. 1골 = 1P")
+      + (winter ? [["🌊 블루웨이브",3],["🌲 서울 하키",1]] : [["🌲 서울 하키",2],["🌊 블루웨이브",0]])
+        .map(([name, points], i) => `<div class="row"><strong>${i+1}위</strong><span class="row-text">${name}</span><b>${points} P</b></div>`).join("")
+      + (winter ? muted("다음 경기 · 서울 하키 2 – 0 블루웨이브 · 상대 팀 확인 대기") : "");
+  }
   const samples = scope === "friends"
     ? [["민지",recordPortrait({animal:"rabbit",sport:"running"}),[32,127,430]],["지수",recordPortrait({animal:"dog",sport:"basic"}),[38,91,374]]]
     : [["서울 러너스","🌲",[35,109,402]],["블루웨이브","🌊",[30,114,376]]];
   const column = {day:0,week:1,month:2}[period];
   const standings = samples.sort((a,b)=>b[2][column]-a[2][column]);
-  return heading("랭킹") + muted("예시 기록 · 실제 로그인과 초대는 iPhone·iPad 앱에서 이용해요.")
-    + segments([["friends","개인전"],["teams","팀전"]],scope,"ranking-scope")
+  return header
     + segments([["day","오늘"],["week","이번 주"],["month","이번 달"]],period,"ranking-period")
     + standings.map(([name,portrait,points],index)=>`<div class="row"><strong>${index+1}위</strong>${portrait}<span class="row-text">${name}</span><b>${points[column]} XP</b></div>`).join("");
 }
@@ -703,6 +713,7 @@ listenToWrites(document,"click", (event, submission) => {
   switch (action) {
   case "ranking-scope": page().scope = value; saveRoute(true); render(); break;
   case "ranking-period": page().period = value; saveRoute(true); render(); break;
+  case "ranking-season": page().season = value; saveRoute(true); render(); break;
   case "back": back(); break;
   case "new": {
     const latest = book.drafts?.find(d=>d.view==="editor");

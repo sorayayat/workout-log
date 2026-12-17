@@ -85,6 +85,11 @@ struct RankingView: View {
                         if !inviteInput.isEmpty { Text("받은 초대는 로그인 후 수락할 수 있어요.") }
                     }
                 } else if let profile {
+                    NavigationLink {
+                        OfficialGoalBoard(client: client)
+                    } label: {
+                        Label("시즌 팀 득점", systemImage: "sportscourt")
+                    }
                     Section {
                         Picker("랭킹", selection: $teams) {
                             Text("개인전").tag(false); Text("팀전").tag(true)

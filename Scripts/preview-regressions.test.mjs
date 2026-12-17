@@ -21,6 +21,15 @@ test("랭킹에서 개인·팀과 집계 기간을 선택하고 새로고침해�
   await app.reload();
   assert.match(await screenText(app), /서울 러너스/);
   assert.match(await screenText(app), /402 XP/);
+  await app.click(action("ranking-scope","value","goals"));
+  await afterWrites(app);
+  assert.match(await screenText(app), /상대 팀 확인 대기/);
+  assert.match(await screenText(app), /3 P/);
+  await app.click(action("ranking-season","value","autumn"));
+  await afterWrites(app);
+  await app.reload();
+  assert.match(await screenText(app), /0 P/);
+  assert.doesNotMatch(await screenText(app), /확인 대기| XP/);
 }));
 
 test("마지막 입력 후 3초에만 일지 초안을 저장하고 확정 기록은 그대로 둔다", () => withPreview(async ({app}) => {
